@@ -10,6 +10,7 @@
 
 - **多角色交付流水线**：`Builder → Reviewer → Tester`，独立角色会话、`VERDICT: PASS/FAIL` 门禁、失败自动返工、人工确认门、退回修改、重试、停止。
 - **可编辑工作流**：内置 `standard / dev / review / doc / answer / diagnose` 六条工作流；支持阶段流程画布编辑、门禁开关、最大返工轮次、自动识别规则与试匹配。
+- **定时任务**：侧栏「任务 → 定时任务」（`#/schedules`）——每天 / 工作日 / 每周固定日 / 每周最后工作日 / 5 段 Cron（北京时间，节假日含调休补班）；任务模式自动执行并产出交付物（不生成任务卡片、不占待办，恒自动签收），提醒模式确定性汇总待跟进事项；内置 AI 行业资讯日报、个人工作周报、待跟进提醒、自定义 4 模板；主从布局 + 整页编辑，执行记录默认每页 8 条分页并支持状态筛选。
 - **真实 Stage Engine**：工作流会编译为可执行阶段计划，落盘 `task_stages / stage_attempts / decision_requests`；支持需求对齐与确认门、方案确认门、诊断结论门、部署门、E2E 豁免、运行中插话（interrupt_resume）。
 - **四类 Coding Agent 执行器**：DSH ACP、opencode ACP、pi RPC、Codex CLI；每个角色可独立配置执行器、模型与思考强度；统一支持平台 MCP 与 Skills。
 - **平台 MCP / Skills**：按工作空间维护 HTTP / stdio MCP 与多文件 Skills；支持 MCP 握手测试、密钥脱敏、运行时导入与物化；检测到 `playwright-mcp` / `drawio-mcp` 时自动 seed 为内置能力。
@@ -97,7 +98,7 @@ PUCK_BASE=http://127.0.0.1:8000 node scripts/smoke.mjs
 最小配置见 [.env.example](.env.example)：`PORT`、`PUCK_OWNER_NAME`、`PUCK_RUNTIME_URL`、`DSH_BIN` 等。完整环境变量、执行器认证、MCP/Skills 与内置 MCP 安装说明见 [配置文档](docs/CONFIGURATION.md)。
 
 - 运行数据默认位于 `data/`；可用 `PUCK_DATA_DIR`、`PUCK_WORKSPACE_ROOT`、`PUCK_WEB_DIST` 覆盖。
-- 默认工作空间为 `default`（任务编号前缀 `PUCK`，如 `PUCK-1`）；可在工作台「设置」中修改或新建工作空间。
+- 默认工作空间为 `default`（任务编号前缀 `PUCK`，如 `PUCK-1`）；可在工作台「设置 → 工作空间」中修改或新建工作空间。
 - 模型单价在「设置 / 用量」页面维护；默认带执行器级估算价，DeepSeek 模型支持峰谷价与节假日日历。
 
 ## 内置工作流
@@ -162,6 +163,7 @@ puck/
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 架构、数据模型与模块职责
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md) — 环境变量、执行器认证、MCP/Skills、内置 MCP
 - [docs/WORKFLOWS.md](docs/WORKFLOWS.md) — 工作流、阶段引擎、人工门与交付契约
+- [docs/SCHEDULED_TASKS.md](docs/SCHEDULED_TASKS.md) — 定时任务：规则/模板/执行记录/API 与限制
 - [docs/EXECUTORS.md](docs/EXECUTORS.md) — 四类 CLI 执行器的接入与能力差异
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) — E2E 验证、puck-verify 与报告门禁
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 本地开发、测试、调试与发布检查

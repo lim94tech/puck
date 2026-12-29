@@ -10,6 +10,7 @@
 
 - **Multi-role delivery pipeline** — independent Builder / Reviewer / Tester agent sessions, explicit `VERDICT: PASS/FAIL` gates, automatic rework, human confirmation gates, return / retry / stop.
 - **Editable workflows** — six built-ins (`standard`, `dev`, `review`, `doc`, `answer`, `diagnose`), a stage-flow designer, gate toggles, rework budgets, configurable auto-classification rules and a match preview.
+- **Scheduled tasks** — `#/schedules`: daily / workdays / weekly / last workday of week / 5-field cron (Asia/Shanghai, statutory holidays with make-up workdays); task mode runs an internal auto-signed task (no task card / no todo, results and artifacts stay in the execution record), reminder mode summarizes pending follow-ups; four presets (AI news digest, weekly report, follow-up reminder, custom); master-detail UI with full-page editor, paginated execution records (8 per page) and status filters.
 - **Real stage engine** — compiled stage plans persisted in `task_stages` / `stage_attempts` / `decision_requests`; requirement alignment and confirmation, plan confirmation, diagnosis gate, deploy gate, E2E waiver and in-run steering (`interrupt_resume`).
 - **Four coding-agent executors** — DSH ACP, opencode ACP, pi RPC and Codex CLI; per-role executor, model and reasoning effort; platform MCP servers and Skills injected into all four.
 - **MCP & Skills** — per-workspace HTTP/stdio MCP registry with connection tests and secret redaction, multi-file Skills, runtime import/materialization, optional auto-seeded `playwright-mcp` / `drawio-mcp`.
@@ -152,6 +153,7 @@ puck/
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture, data model and module responsibilities
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md) — environment variables, executor auth, MCP/Skills, built-in MCP
 - [docs/WORKFLOWS.md](docs/WORKFLOWS.md) — workflows, stage engine, human gates, deliverable contracts
+- [docs/SCHEDULED_TASKS.md](docs/SCHEDULED_TASKS.md) — scheduled tasks: rules, presets, execution records, API and limits (Chinese)
 - [docs/EXECUTORS.md](docs/EXECUTORS.md) — the four CLI executors and capability differences
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) — E2E verification and the report gate
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — local development, tests, debugging and release checklist

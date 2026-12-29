@@ -73,7 +73,8 @@ server/src/
 ├── verify.rs          E2E profile/环境/运行/报告门禁与 puck-verify 生成
 ├── diagnosis.rs       诊断报告契约、选项与结案
 ├── storage.rs         归档工作区清理、repo-cache 共享对象
-├── holidays.rs        节假日日历（用于峰谷定价）
+├── holidays.rs        节假日日历与调休补班日（峰谷定价 / 定时任务工作日规则）
+├── schedules.rs       定时任务：规则/Cron、模板、数据注入、提醒摘要、调度循环、执行记录
 ├── prompts.rs         角色/阶段/分类器 prompt
 └── bin/puck-runtime.rs  Runtime 入口
 ```
@@ -88,6 +89,7 @@ server/src/
 | 资源 | `groups`、`role_configs`、`mcp_servers`、`skills`、`workflow_configs`、`repositories`、`projects`、`project_repos` |
 | 验证 | `verify_envs`、`verify_runs` |
 | 用量与定价 | `model_prices`、`holiday_calendar` |
+| 定时任务 | `schedules`、`schedule_runs`（任务通过 `tasks.schedule_id` / `schedule_run_id` 关联） |
 | 平台 | `settings`、`feedback`、`runtimes` |
 
 数据库文件：`<PUCK_DATA_DIR>/puck.sqlite`（默认 `data/puck.sqlite`），WAL 模式。

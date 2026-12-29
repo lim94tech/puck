@@ -36,6 +36,9 @@ Puck 在启动时读取仓库根目录的 `.env`（可用环境变量覆盖同�
 | `PUCK_REPO_CACHE_REFRESH_MS` | 见代码 | 缓存对象刷新周期 |
 | `PUCK_WORKSPACE_GC` | 开启 | 置 `0` 关闭归档工作区磁盘回收 |
 | `PUCK_WORKSPACE_GC_INTERVAL_MS` | 每小时 | 回收扫描间隔 |
+| `PUCK_SCHEDULES_DISABLED` | 未设置 | 置 `1` 关闭定时任务调度循环（预置任务 seed 与 `/api/schedules` 仍可用） |
+| `PUCK_SCHEDULE_TICK_MS` | `15000` | 调度 tick 间隔（毫秒，最小 500） |
+| `PUCK_SCHEDULE_CATCHUP_MS` | 见说明 | 仅测试/临时覆盖：全局补跑窗口（毫秒）；默认日任务/工作日 4h、周任务 24h |
 
 ## 3. 执行器
 

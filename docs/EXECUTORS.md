@@ -37,7 +37,7 @@ Puck **不保存**任何 Agent CLI 的登录凭据；每个 CLI 按自己的方�
 ## 3. 上下文、模型与思考强度
 
 - 角色配置（`role_configs`）保存每个角色的 `instructions`、`executor`、`model`、`reasoning`。
-- 工作台「子 Agent」页可编辑指令（支持 Markdown 预览/导入/导出）、执行器、模型与思考强度。
+- 工作台「智能体 → 子 Agent」页可编辑指令（支持 Markdown 预览/导入/导出）、执行器、模型与思考强度。
 - 模型目录来自执行器的 ACP/RPC 目录或 Codex 探测；`GET /api/models?executor=<id>` 返回可用模型（Runtime 不可用时可能为空）。
 - 同一个任务的不同角色可使用不同执行器（例如 Builder 用 DSH、Reviewer 用 opencode、Tester 用 Codex）。
 

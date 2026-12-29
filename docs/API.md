@@ -152,3 +152,22 @@ curl -sS -X POST http://127.0.0.1:8000/api/tasks/PUCK-1/actions \
 ```
 
 > 注意：开源版不包含外部聊天平台、内部工单/发布审计或内部交付契约相关接口；所有任务交互都在工作台 / 本 API 内完成。
+
+## 9. 定时任务
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/schedules` | 列表：`{schedules[], templates[], groups[], stats{total,enabled,running,todayRuns,failed24h,nextRunAt,nextScheduleId,nextScheduleName}, now}`；每个 schedule 含 `recentRuns`（最近 5 条，含 `result` 与 `artifacts[]` 预览/下载链接） |
+| POST | `/api/schedules` | 创建：`{"preset": "ai_news\|weekly_report\|follow_up\|custom", "name", "ruleKind", "timeOfDay", "weekday"?, "cronExpr"?, "groupId"?, "projectId"?, "workflow"?, "prompt"?, "outputTemplate"?, "titleTemplate"?, "options"?, "enabled"?}`；工作流仅 `answer/doc/standard/review` |
+| PUT | `/api/schedules/{id}` | 更新（支持 `{"enabled": false}` 局部更新）；重新计算 `next_run_at` |
+| DELETE | `/api/schedules/{id}` | 删除任务与运行记录（内部任务行保留、不再展示） |
+| POST | `/api/schedules/{id}/run` | 立即运行；返回 `{run, task}`；重叠运行返回 400 |
+| GET | `/api/schedules/{id}/runs?limit=8&offset=0&status=failed` | 分页执行记录：`limit` 1–100（默认 30）、`offset` 默认 0、`status` 支持 `done/failed/skipped/cancelled/waiting_input/running`（空或未知按全部）；返回 `{schedule, runs[], total, offset, limit, status, statusCounts{all,running,waiting_input,done,failed,skipped,cancelled}, now}` |
+| POST | `/api/schedules/preview` | 无副作用预览：提醒模式返回 `digest/counts/empty`；任务模式返回渲染后的 `title/prompt/window*/dataIncluded/outputTemplate`；均返回 `nextRunAt/nextRunLabel` |
+
+说明：
+
+- 任务模式的内部执行任务（`tasks.schedule_id` 非空）不出现在 `/api/todos`、`/api/tasks`、`/api/artifacts`、`/api/overview`、`/api/sessions` 与工作空间任务计数中；结果与交付物通过定时任务执行记录读取（`artifacts[].previewUrl` / `downloadUrl`）。
+- 用量统计 `/api/usage` 中，定时运行按「定时任务 + 任务名」聚合（`isSchedule: true`），任务筛选项不列内部任务。
+- 执行记录为工作台内记录；开源版不向外部聊天系统推送。
+- 完整说明见 [SCHEDULED_TASKS.md](SCHEDULED_TASKS.md)。

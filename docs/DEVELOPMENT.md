@@ -50,7 +50,7 @@ python3 scripts/verify_selftest.py     # 可选：E2E 验证功能自测
 
 测试概览（当前版本）：
 
-- Rust：`cargo test` 约 36 个 lib 测试 + 244 个 bin 测试，覆盖定价/峰谷、工作流/阶段、Git 交付校验、验证门禁、归档、steering、CLI 适配等。
+- Rust：`cargo test` 约 36 个 lib 测试 + 257 个 bin 测试，覆盖定价/峰谷、工作流/阶段、Git 交付校验、验证门禁、归档、steering、CLI 适配、定时任务规则/模板/执行记录等。
 - 前端：`npm test` 8 个日期/时间工具测试；`npm run build` 验证生产构建。
 - `scripts/smoke.mjs`：对运行中的服务做只读 API 冒烟检查。
 

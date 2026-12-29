@@ -7,6 +7,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 想了解/修改内部实现的人 | 组件、请求流、模块职责、数据模型、工作区布局 |
 | [CONFIGURATION.md](CONFIGURATION.md) | 部署/运维 | 全部环境变量、数据目录、执行器认证、MCP/Skills、内置 MCP 安装、备份与重置 |
 | [WORKFLOWS.md](WORKFLOWS.md) | 使用者与二次开发者 | 六条工作流、阶段引擎、人工门、返工、交付契约、自动分类、任务状态与归档 |
+| [SCHEDULED_TASKS.md](SCHEDULED_TASKS.md) | 使用者与二次开发者 | 定时任务：触发规则与节假日/调休、任务与提醒模式、模板、分页执行记录、API 与配置 |
 | [EXECUTORS.md](EXECUTORS.md) | 接入 coding agent 的人 | 四类 CLI 执行器的命令、认证、模型/思考强度、MCP/Skills 注入方式与差异 |
 | [VERIFICATION.md](VERIFICATION.md) | Tester / QA / 平台维护者 | `puck.verify.json`、`puck-verify` CLI、报告门禁、local / deploy 模式与最佳实践 |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 贡献者 | 本地开发、构建、测试、调试、改动指引与发布检查 |
