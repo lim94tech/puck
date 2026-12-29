@@ -49,7 +49,7 @@ Browser (SolidJS workbench)
 ### 工作台（`web/`）
 
 - **外壳与导航**：`App.jsx` 定义 hash 路由与导航分组（总览、任务、资源、统计、空间设置）；侧栏固定顶部（品牌 / 空间切换）、中部 `.sidebar-scroll` 独立滚动、底部固定（反馈 / 运行时状态 / 用户）；桌面端（≥961px）可收起为 80px rail 并持久化到 `localStorage`，移动端保持抽屉。
-- **执行中**：`pages/running.jsx` 读取 `/api/running`，展示普通任务 `activeRun` 与定时执行 `executionRuns`，复用 `pages/trace.jsx` 的 `TraceDrawer` 查看执行过程。
+- **执行中**：`pages/running.jsx` 读取 `/api/running`，展示普通任务 `activeRun` 与定时执行 `executionRuns`，复用 `pages/trace.jsx` 的 `TraceDrawer` 查看执行过程；trace 按步骤类型区分 Skill（紫色）与 MCP（绿色）并支持筛选。
 - **定时任务**：`pages/schedules.jsx` 使用主从布局与整页编辑器；执行记录内展示「执行过程」卡并可打开 trace。
 - **产物库与预览**：`pages/artifacts.jsx` 提供普通 / 定时两个互斥 tab、筛选、单删与批量清理弹窗；`components/artifact-viewer.jsx` 是产物库预览、独立阅读页（`pages/preview.jsx`）与任务详情（`pages/task-detail.jsx`）共用的渲染器。Word / Excel / PPT / PDF 解析器通过动态 `import()` 懒加载，二进制原件经 `?raw=1` 读取；HTML 使用 `sandbox` iframe；Word 自适应缩放与 PDF 宽度监听使用 `ResizeObserver` + `requestAnimationFrame`。
 - **任务页预览稳定性**：`task-detail.jsx` 对选中产物做字段级相等 memo，viewer 内部对源值做 memo 隔离，避免轮询重建预览；任务页与阅读页保持单层滚动。

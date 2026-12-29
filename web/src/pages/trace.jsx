@@ -6,6 +6,7 @@ import { EmptyState, Markdown, Panel, RoleBadge } from '../components/ui.jsx';
 import {
   executorLabel, fmtCost, fmtDuration, fmtInt, fmtTime, fmtTokens, getJson, kindLabelOfInput, ROLE_META, runTokenUsage, stripHarnessReminders, summarizeRuns, textSelectionActive, withGroup,
 } from '../lib/api.js';
+import { summarizeCapabilities, traceEventCapabilities } from '../lib/trace-capabilities.js';
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -234,6 +235,15 @@ function ToolEvent(props) {
   const ev = () => props.ev();
   const title = () => ev().title || 'tool';
   const tk = createMemo(() => toolKind(title()));
+  const cap = createMemo(() => traceEventCapabilities(ev(), props.available || {}));
+  const skillsUsed = () => cap().skills || [];
+  const mcpUsed = () => cap().mcp || [];
+  const hasSkill = () => skillsUsed().length > 0;
+  const hasMcp = () => mcpUsed().length > 0;
+  const directCapability = () => hasSkill() || /^mcp__/i.test(title());
+  const toolIcon = () => (hasSkill() ? 'BookOpen' : hasMcp() ? 'Plug' : tk().icon);
+  const mcpVia = (m) => (m.via === 'mcporter' ? 'mcporter' : m.via === 'bridge' ? 'execute' : '');
+  const mcpTitle = (m) => `MCP · ${m.server}${m.tool ? ` / ${m.tool}` : ''}${m.via === 'mcporter' ? '（经 mcporter 调用）' : m.via === 'bridge' ? '（经 execute 代码桥接）' : ''}`;
   const input = createMemo(() => parseToolInput(ev().input));
   const out = createMemo(() => parseToolOutput(ev().output));
   const desc = () => (input().description != null ? String(input().description) : '');
@@ -264,19 +274,36 @@ function ToolEvent(props) {
     return firstOut ? `输出 · ${firstOut}` : '';
   };
   return (
-    <div class={`trace-event trace-event-tool ${status() === 'failed' ? 'is-fail' : ''}`}>
+    <div class={`trace-event trace-event-tool ${status() === 'failed' ? 'is-fail' : ''} ${hasSkill() ? 'is-cap-skill' : ''} ${hasMcp() ? 'is-cap-mcp' : ''}`}>
       <div class="trace-rail">
-        <span class={`trace-node is-tool ${status() === 'failed' ? 'is-fail' : ''}`}><Icon name={tk().icon} size={13} /></span>
+        <span class={`trace-node is-tool ${status() === 'failed' ? 'is-fail' : ''} ${hasSkill() ? 'is-cap-skill' : ''} ${hasMcp() ? 'is-cap-mcp' : ''}`}><Icon name={toolIcon()} size={13} /></span>
         <span class="trace-line" />
       </div>
-      <details class={`trace-tool trace-event-details ${status() === 'failed' ? 'is-fail' : ''}`}>
+      <details class={`trace-tool trace-event-details ${status() === 'failed' ? 'is-fail' : ''} ${hasSkill() ? 'is-cap-skill' : ''} ${hasMcp() ? 'is-cap-mcp' : ''}`}>
         <summary class="trace-tool-head" title="点击展开 / 收起调用详情">
           <span class="trace-tool-head-main">
             <span class="trace-tool-title" title={title()}>
-              <Icon name={tk().icon} size={14} />
+              <Icon name={toolIcon()} size={14} />
               <span class="mono">{title()}</span>
             </span>
-            <span class="tool-kind-badge">{tk().label}</span>
+            <For each={skillsUsed()}>
+              {(s) => (
+                <span class="trace-cap-badge is-skill" title={`Skill「${s.name}」由 skill 工具加载`}>
+                  <Icon name="BookOpen" size={11} /> Skill <b>{s.name}</b>
+                </span>
+              )}
+            </For>
+            <For each={mcpUsed()}>
+              {(m) => (
+                <span class={`trace-cap-badge is-mcp ${mcpVia(m) ? 'is-via-cli' : ''}`} title={mcpTitle(m)}>
+                  <Icon name="Plug" size={11} /> MCP <b>{m.server}</b>
+                  <Show when={m.tool}><span class="trace-cap-badge-tool mono">{m.tool}</span></Show>
+                  <Show when={m.count > 1}><em class="trace-cap-badge-count">×{m.count}</em></Show>
+                  <Show when={mcpVia(m)}><span class="trace-cap-badge-via">{mcpVia(m)}</span></Show>
+                </span>
+              )}
+            </For>
+            <Show when={!directCapability()}><span class="tool-kind-badge">{tk().label}</span></Show>
             <span class={`pill pill-sm pill-${toolStatusTone(status())}`}><span class="pill-dot" />{toolStatusLabel(status())}</span>
             <span class="trace-tool-dur" title="该步耗时"><Icon name="Clock3" size={10} /> {fmtStepMs(dur())}</span>
             <span class="trace-tool-seq">#{props.index + 1}</span>
@@ -336,7 +363,7 @@ function TraceEvent(props) {
   return (
     <Switch fallback={<GenericEvent ev={props.ev} index={props.index} durations={props.durations} />}>
       <Match when={kind() === 'thought'}><ThoughtEvent ev={props.ev} index={props.index} durations={props.durations} /></Match>
-      <Match when={kind() === 'tool'}><ToolEvent ev={props.ev} index={props.index} durations={props.durations} /></Match>
+      <Match when={kind() === 'tool'}><ToolEvent ev={props.ev} index={props.index} durations={props.durations} available={props.available} /></Match>
     </Switch>
   );
 }
@@ -412,8 +439,8 @@ function RunBody(props) {
         <Show when={run().ended_at}><span>结束 {fmtTime(run().ended_at)}</span></Show>
         <Show when={run().meta?.model || run().model}><span>模型 <span class="mono">{run().meta?.model || run().model}</span></span></Show>
         <Show when={run().meta?.reasoning}><span>思考强度 <span class="mono">{run().meta.reasoning}</span></span></Show>
-        <Show when={metaNames(run().meta, 'mcpServers').length}><span>MCP {metaNames(run().meta, 'mcpServers').join('、')}</span></Show>
-        <Show when={metaNames(run().meta, 'skills').length}><span>Skills {metaNames(run().meta, 'skills').join('、')}</span></Show>
+        <Show when={metaNames(run().meta, 'mcpServers').length}><span title="本次会话已挂载的 MCP；实际调用见执行过程高亮">已挂载 MCP {metaNames(run().meta, 'mcpServers').join('、')}</span></Show>
+        <Show when={metaNames(run().meta, 'skills').length}><span title="本次会话已挂载的 Skills；实际调用见执行过程高亮">已挂载 Skills {metaNames(run().meta, 'skills').join('、')}</span></Show>
         <Show when={run().requester_name}><span>发起人 {run().requester_name}</span></Show>
         <Show when={run().external_session_id}><span class="mono">外部 session {String(run().external_session_id).slice(0, 18)}…</span></Show>
         <Show when={run().context_used}><span>上下文 {fmtTokens(run().context_used)} / {fmtTokens(run().context_window)}</span></Show>
@@ -529,6 +556,7 @@ export function TraceDrawer(props) {
   const [revision, setRevision] = createSignal(0);
   const [follow, setFollow] = createSignal(true);
   const [unseen, setUnseen] = createSignal(0);
+  const [capFilter, setCapFilter] = createSignal('all');
   const startStatus = props.run()?.status || 'running';
   let scrollEl;
   let timelineEl;
@@ -548,9 +576,37 @@ export function TraceDrawer(props) {
   const toolCount = () => events().filter((e) => e.kind === 'tool').length;
   const mcpNames = () => metaNames(currentRun().meta, 'mcpServers');
   const skillNames = () => metaNames(currentRun().meta, 'skills');
+  const available = createMemo(() => ({ mcpServers: mcpNames(), skills: skillNames() }));
+  const usage = createMemo(() => summarizeCapabilities(events(), available()));
+  const capabilityStepCounts = createMemo(() => {
+    let skill = 0;
+    let mcp = 0;
+    for (const cap of usage().perEvent.values()) {
+      if (cap.skills?.length) skill += 1;
+      if (cap.mcp?.length) mcp += 1;
+    }
+    return { skill, mcp };
+  });
+  const visibleEvents = createMemo(() => {
+    const filter = capFilter();
+    const rows = events().map((ev, index) => ({ ev, index }));
+    if (filter === 'all') return rows;
+    return rows.filter(({ index }) => {
+      const cap = usage().perEvent.get(index);
+      return filter === 'skill' ? Boolean(cap?.skills?.length) : Boolean(cap?.mcp?.length);
+    });
+  });
   const tok = () => runTokenUsage(currentRun());
   const durationMs = () => Math.max(0, (currentRun().ended_at || Date.now()) - (currentRun().started_at || 0));
   const runId = () => props.run()?.id || currentRun().id || '';
+  let lastFilterRunId = '';
+  createEffect(() => {
+    const id = runId();
+    if (id && id !== lastFilterRunId) {
+      lastFilterRunId = id;
+      setCapFilter('all');
+    }
+  });
   // Per-step timing: tool steps use created_at→updated_at; thought events carry one
   // timestamp, so their thinking time is the gap from the previous step's end.
   const stepDurations = createMemo(() => {
@@ -730,8 +786,8 @@ export function TraceDrawer(props) {
               <Show when={currentRun().meta?.executor || currentRun().executor}><span>{executorLabel(currentRun().meta?.executor || currentRun().executor)}</span></Show>
               <Show when={currentRun().meta?.reasoning}><span title="思考强度"><Icon name="Gauge" size={11} /> 思考强度 <b>{currentRun().meta.reasoning}</b></span></Show>
               <Show when={currentRun().requester_name}><span><Icon name="User" size={11} /> 发起人 {currentRun().requester_name}</span></Show>
-              <Show when={mcpNames().length}><span title={mcpNames().join('、')}><Icon name="Plug" size={11} /> MCP {mcpNames().join('、')}</span></Show>
-              <Show when={skillNames().length}><span title={skillNames().join('、')}><Icon name="BookOpen" size={11} /> Skills {skillNames().join('、')}</span></Show>
+              <Show when={mcpNames().length}><span title={`已挂载 MCP：${mcpNames().join('、')}；实际调用见下方高亮`}><Icon name="Plug" size={11} /> 已挂载 MCP <b>{mcpNames().length}</b></span></Show>
+              <Show when={skillNames().length}><span title={`已挂载 Skills：${skillNames().join('、')}；实际调用见下方高亮`}><Icon name="BookOpen" size={11} /> 已挂载 Skills <b>{skillNames().length}</b></span></Show>
               <Show when={currentRun().context_used}><span>上下文 {fmtTokens(currentRun().context_used)} / {fmtTokens(currentRun().context_window)}</span></Show>
             </div>
           </header>
@@ -769,8 +825,23 @@ export function TraceDrawer(props) {
                           </span>
                         </Show>
                       </span>
+                      <div class="trace-kind-filter" role="group" aria-label="按步骤类型筛选">
+                        <span class="trace-kind-filter-label"><Icon name="Layers" size={11} /> 步骤类型</span>
+                        <button type="button" class={`trace-kind-chip ${capFilter() === 'all' ? 'is-active' : ''}`} aria-pressed={capFilter() === 'all'} onClick={() => setCapFilter('all')}>
+                          全部 <b>{events().length}</b> 条
+                        </button>
+                        <button type="button" class={`trace-kind-chip is-skill ${capFilter() === 'skill' ? 'is-active' : ''}`} aria-pressed={capFilter() === 'skill'} onClick={() => setCapFilter('skill')}>
+                          <Icon name="BookOpen" size={11} /> Skill <b>{capabilityStepCounts().skill}</b> 步
+                        </button>
+                        <button type="button" class={`trace-kind-chip is-mcp ${capFilter() === 'mcp' ? 'is-active' : ''}`} aria-pressed={capFilter() === 'mcp'} onClick={() => setCapFilter('mcp')}>
+                          <Icon name="Plug" size={11} /> MCP <b>{capabilityStepCounts().mcp}</b> 步
+                        </button>
+                        <Show when={capFilter() !== 'all'}>
+                          <span class="trace-kind-filter-shown">仅显示 {visibleEvents().length} 条</span>
+                        </Show>
+                      </div>
                       <div class="trace-summary-foot">
-                        <span class="trace-drawer-tip"><Icon name="Lightbulb" size={11} /> 默认仅显示步骤摘要，点击展开输入/输出；长内容在面板内滚动，新事件自动追加在末尾。</span>
+                        <span class="trace-drawer-tip"><Icon name="Lightbulb" size={11} /> 默认仅显示步骤摘要，点击展开输入/输出；Skill 步骤为紫色、MCP 步骤为绿色，可按类型筛选查看。</span>
                         <Show when={tr().events?.length > 0}>
                           <span class="trace-summary-actions">
                             <button type="button" class="trace-bulk-btn" onClick={() => setAllOpen(true)}>全部展开</button>
@@ -784,9 +855,13 @@ export function TraceDrawer(props) {
                         <div class="trace-loading trace-waiting"><Icon name="LoaderCircle" size={14} class="spin" /> 运行刚刚开始，等待第一段思考或工具调用…</div>
                       </Show>
                     }>
-                      <div class="trace-timeline" ref={(el) => { timelineEl = el; }}>
-                        <Index each={tr().events}>{(ev, i) => <TraceEvent ev={ev} index={i} durations={stepDurations} />}</Index>
-                      </div>
+                      <Show when={visibleEvents().length > 0} fallback={
+                        <div class="trace-filter-empty"><Icon name="Info" size={14} /> {capFilter() === 'skill' ? '本次运行没有 Skill 调用步骤' : '本次运行没有 MCP 调用步骤'}</div>
+                      }>
+                        <div class="trace-timeline" ref={(el) => { timelineEl = el; }}>
+                          <Index each={visibleEvents()}>{(row) => <TraceEvent ev={() => row().ev} index={row().index} durations={stepDurations} available={available()} />}</Index>
+                        </div>
+                      </Show>
                     </Show>
                   </>
                 )}
@@ -851,10 +926,10 @@ function RunCard(props) {
             <span class="run-meta" title={`思考强度 · ${meta().reasoning}`}><Icon name="Gauge" size={11} /> 思考 <b>{meta().reasoning}</b></span>
           </Show>
           <Show when={metaNames(meta(), 'mcpServers').length}>
-            <span class="run-meta" title={`MCP · ${metaNames(meta(), 'mcpServers').join('、')}`}><Icon name="Plug" size={11} /> MCP <b>{metaNames(meta(), 'mcpServers').length}</b></span>
+            <span class="run-meta" title={`已挂载 MCP：${metaNames(meta(), 'mcpServers').join('、')}；实际调用见执行过程高亮`}><Icon name="Plug" size={11} /> MCP <b>{metaNames(meta(), 'mcpServers').length}</b></span>
           </Show>
           <Show when={metaNames(meta(), 'skills').length}>
-            <span class="run-meta" title={`Skills · ${metaNames(meta(), 'skills').join('、')}`}><Icon name="BookOpen" size={11} /> Skills <b>{metaNames(meta(), 'skills').length}</b></span>
+            <span class="run-meta" title={`已挂载 Skills：${metaNames(meta(), 'skills').join('、')}；实际调用见执行过程高亮`}><Icon name="BookOpen" size={11} /> Skills <b>{metaNames(meta(), 'skills').length}</b></span>
           </Show>
           <span class="run-meta run-exec" title={`执行器 · ${executorLabel(meta().executor)}`}><Icon name="Cpu" size={12} /> {executorLabel(meta().executor)}</span>
           <span class="run-meta" title="运行时长"><Icon name="Clock3" size={12} /> {fmtDuration(dur())}</span>

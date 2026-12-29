@@ -62,8 +62,8 @@ function ExecLine(props) {
         <Show when={metaOf(ar()).contextPct != null}><span class="runpage-chip">上下文 {Number(metaOf(ar()).contextPct).toFixed(1)}%</span></Show>
       </div>
       <div class="runpage-env">
-        <span><b>MCP</b>：{listText(ar(), 'mcpServers')}</span>
-        <span><b>Skills</b>：{listText(ar(), 'skills')}</span>
+        <span title="本次会话挂载的 MCP；实际调用见执行过程高亮"><b>已挂载 MCP</b>：{listText(ar(), 'mcpServers')}</span>
+        <span title="本次会话可用的 Skills；实际调用见执行过程高亮"><b>可用 Skills</b>：{listText(ar(), 'skills')}</span>
       </div>
     </div>
   );

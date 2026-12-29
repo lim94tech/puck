@@ -2,6 +2,13 @@
 
 ## Unreleased — 2026-12-29 下午同步
 
+### 运行 trace：Skill / MCP 步骤区分
+
+- 执行过程抽屉将 **Skill 步骤**（`skill` 工具调用，紫色）与 **MCP 步骤**（原生 `mcp__*` 工具、经 `mcporter call` 或 opencode `execute` 的 `tools[...]` 桥接调用，绿色）作为独立步骤类型展示，不再混在通用“工具 / Shell”里。
+- Skill / MCP 步骤带专属图标、左侧强调线、头部渐变与能力徽标（含 Skill 名、MCP 服务器 / 工具名及 mcporter / execute 来源）；原生 MCP 与 Skill 行不再重复显示泛化工具徽标。
+- 新增“步骤类型”筛选：全部 / Skill / MCP，并显示各自步骤数；切换运行自动回到全部，无对应步骤时显示空态。
+- 运行详情、执行中页面与定时任务执行记录中的 MCP / Skills 清单标注为“已挂载 / 可用”，与时间线中的实际调用步骤区分。
+
 ### 执行中（Running）
 
 - 新增侧栏「任务 → 执行中」页面（`#/running`）与 `GET /api/running`：只列出执行中的普通任务（`queued/building/reviewing/testing`）与 `running` 状态的定时执行。

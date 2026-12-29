@@ -1039,8 +1039,8 @@ export function SchedulesView(props) {
                                                 <span class="srun-exec-chip">思考 {fmtInt(ar.thoughtChars || 0)} 字</span>
                                               </div>
                                               <div class="srun-exec-env">
-                                                <span><b>MCP</b>：{execNames(ar, 'mcpServers')}</span>
-                                                <span><b>Skills</b>：{execNames(ar, 'skills')}</span>
+                                                <span title="本次会话挂载的 MCP；实际调用见执行过程高亮"><b>已挂载 MCP</b>：{execNames(ar, 'mcpServers')}</span>
+                                                <span title="本次会话可用的 Skills；实际调用见执行过程高亮"><b>可用 Skills</b>：{execNames(ar, 'skills')}</span>
                                               </div>
                                             </div>
                                             <button type="button" class="btn btn-ghost btn-sm srun-exec-btn" onClick={() => openExecution(ar, r)}>
