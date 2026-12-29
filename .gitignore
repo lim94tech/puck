@@ -1,0 +1,19 @@
+# Dependencies / build output
+node_modules/
+web/node_modules/
+web/dist/
+server/target/
+
+# Local runtime data and secrets
+data/
+.env
+*.log
+*.pid
+
+# OS / editor / tooling
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,125 @@
+/* ==========================================================================
+   Surface consistency pass
+   Legacy warm/cream surfaces from the v1 palette are normalized to the cool
+   #f4f6fa + indigo theme. Semantic amber/red/green accents stay untouched.
+   Imported last so these values win over base/page/theme rules.
+   ========================================================================== */
+
+/* ---------- artifact reader ---------- */
+.preview-page {
+  background: radial-gradient(1100px 500px at 50% -160px, #eef2ff 0%, rgba(238, 242, 255, 0) 70%), var(--bg);
+}
+.reader-bar {
+  background: rgba(244, 246, 250, .92);
+  border-bottom-color: var(--line);
+}
+.reader-paper { box-shadow: var(--shadow-paper); }
+.reader-back:hover { background: rgba(255, 255, 255, .72); }
+
+/* ---------- info strips & session notes ---------- */
+.sess-note { background: var(--paper-2); }
+
+/* ---------- run input/output, final output, sticky run header ---------- */
+.run-io-card { border-color: var(--line); background: var(--paper); }
+.run-io-head { background: var(--paper-2); border-bottom-color: var(--line-2); color: var(--ink-2); }
+.runs-usage { background: linear-gradient(90deg, #f7f9ff, #ffffff); border-color: var(--line); }
+.trace-sticky-head { background: rgba(255, 255, 255, .96); border-color: var(--line); box-shadow: var(--shadow-soft); }
+.run-final { border-color: var(--line); background: var(--paper); }
+.run-final > summary { background: var(--paper-2); }
+
+/* ---------- trace timeline cards ---------- */
+.trace-thought { border-color: var(--line); background: var(--paper); }
+.trace-thought-title { color: var(--amber); }
+.trace-tool { background: var(--paper); }
+.trace-tool-head { background: var(--paper-2); }
+.trace-tool > summary.trace-tool-head:hover { background: #f1f5f9; }
+.trace-node.is-thought { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber); }
+.trace-node.is-tool { border-color: #dbe3ff; }
+.trace-token-inline { background: var(--paper-2); border-color: var(--line); color: var(--ink-2); }
+.trace-token-inline svg { color: var(--amber); }
+
+/* ---------- task overview file chips ---------- */
+.file-chip { background: var(--paper-2); }
+.file-chip:hover { background: #fff; }
+
+/* ---------- workflows ---------- */
+.wf-step { background: var(--paper-2); border-color: var(--line-2); color: var(--ink-2); }
+.wf-card.wf-dev { border-color: var(--line); background: linear-gradient(160deg, #ffffff 0%, #f7f9ff 100%); }
+.workflows-view .wf-auto-strip { background: var(--paper); border-color: var(--line); }
+.wf-auto-ico { background: var(--accent-soft); color: var(--accent-dark); }
+
+/* ---------- markdown blockquotes ---------- */
+.md blockquote,
+.reader-md blockquote { background: var(--paper-2); }
+
+/* ---------- form rows in modals ---------- */
+.checkline { background: var(--paper-2); }
+.checkline:hover { background: #fff; border-color: #c7d2fe; }
+.newtask-group { background: var(--paper-2); border-color: var(--line); }
+.newtask-group .group-pill { background: #fff; }
+.repo-option.is-on { border-color: #c7d2fe; background: var(--accent-soft); }
+.artifact-item.is-on { border-color: #c7d2fe; }
+.form-note { background: var(--paper-2); border-color: var(--line); }
+.example-chip:hover { border-color: #c7d2fe; }
+.modal-backdrop { background: rgba(15, 23, 42, .38); }
+.modal { border-color: var(--line); box-shadow: var(--shadow-pop); }
+
+/* Keep footer actions visible on long forms (e.g. 新建任务 with many repos) instead
+   of letting the last buttons get clipped at the bottom of the scroll area. */
+.modal:not(.wf-edit-modal) .modal-body > .modal-actions:last-child {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 4px -22px 0;
+  padding: 10px 22px 12px;
+  border-top: 1px dashed var(--line);
+  background: var(--paper);
+}
+/* Sticky footer is anchored to the scrollport bottom, but the body's 20px
+   bottom padding stays visible below it and lets content scroll through that
+   strip. Drop the body padding when a sticky footer is present so the footer
+   sits flush with the modal edge. */
+@media (min-width: 641px) {
+  .modal-body:has(> .modal-actions:last-child) { padding-bottom: 0; }
+}
+
+/* ---------- legacy warm whites in cards/chips ---------- */
+.executor-card,
+.agent-card,
+.handoff-card,
+.role-default pre { background: var(--paper-2); }
+.exec-role-row { background: var(--paper-2); border-color: var(--line); }
+.exec-role-model { background: var(--accent-soft); color: var(--accent-dark); }
+.exec-chip { background: var(--paper-2); border-color: var(--line); }
+
+/* ---------- legacy orange-accent remnants -> indigo accent ---------- */
+.stage.active .stage-dot { box-shadow: var(--ring-strong); }
+.rail-dot.rail-active { box-shadow: var(--ring); }
+.reader-related-item.is-on { border-color: #c7d2fe; box-shadow: var(--shadow-accent-sm); }
+.se-badge { border-color: rgba(79, 70, 229, .22); }
+.se-stage.is-running { border-color: rgba(79, 70, 229, .42); box-shadow: var(--ring-2); }
+.se-stage.is-running .se-dot { box-shadow: var(--ring); }
+.se-status.is-running { background: rgba(79, 70, 229, .1); color: var(--accent); }
+.usage-bar-fill.is-accent { background: linear-gradient(90deg, #818cf8, #4f46e5); }
+.task-search:focus-within,
+.kv-row input:focus,
+.price-input:focus {
+  border-color: #6366f1;
+  box-shadow: var(--ring);
+  outline: none;
+}
+
+/* ---------- remaining warm/cream surfaces from the audit ---------- */
+.workflow-preview { background: var(--paper-2); border-color: var(--line); }
+.workflow-step { background: var(--paper); border-color: var(--line); }
+.newgroup-hero { background: var(--paper-2); border-color: var(--line); }
+.newgroup-ico { background: var(--paper); }
+.cap-badge.is-custom { color: var(--accent-dark); }
+.runtime-guide { background: var(--paper-2); border-color: var(--line); }
+.reader-related-item { background: var(--paper-2); }
+.reader-related-item:hover { box-shadow: var(--shadow-soft); }
+.role-textarea,
+.role-md-preview,
+.skill-content-input { background: #fff; }
+.run-head:hover { background: var(--paper-2); }
+.task-usage-grid > div { background: var(--paper-2); }

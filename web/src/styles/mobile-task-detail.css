@@ -1,0 +1,570 @@
+/* ==========================================================================
+   Mobile adaptation · 任务详情 (#/tasks/:code)
+   Scope: .view.detail-view — header / action banner / stage card / tabs /
+   overview / side column / sessions / verify / artifacts and the
+   task-detail-owned modals & verify drawer. Loaded last from main.jsx.
+
+   Breakpoints:
+     ≤960px  tablet + phone shell: sticky tabs under the 56px topbar, no hidden
+             inner scroll for action/gate summaries, bounded evidence list,
+             single-column agent/session grid for 2-role workflows.
+     ≤640px  phone: single-row equal tabs, single-column side cards, stacked
+             quality gates, full-width action buttons, compact header.
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  /* Sticky tab strip: sit right under the mobile topbar (base sets top: 0 at ≤900,
+     which parked the tabs behind the 56px topbar while scrolling). */
+  .view.detail-view .task-tabs {
+    top: calc(var(--mobile-topbar-h) + var(--mobile-safe-top));
+  }
+
+  /* Action summary used to be a 112px inner scroll (cut mid-sentence). Let it read. */
+  .view.detail-view .task-action-summary,
+  .view.detail-view .task-action-error,
+  .view.detail-view .task-action-qtext {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  /* Quality-gate summaries: same — no hidden inner scroll. */
+  .view.detail-view .gate-text.gate-md { max-height: none; overflow: visible; }
+
+  /* Stage inline detail: attempt summaries are already capped at 700 chars in JSX;
+     don't add another hidden scroll box on a phone. */
+  .view.detail-view .stage-inline-attempts .se-attempt-summary,
+  .view.detail-view .se-attempt-summary {
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* 2-role workflows keep the 2-col agent grid from `agent-grid.is-2` (higher
+     specificity than the ≤960 `.agent-grid { 1fr }` rule). Stack them. */
+  .view.detail-view .sessions-tab .agent-grid.is-1,
+  .view.detail-view .sessions-tab .agent-grid.is-2,
+  .view.detail-view .sessions-tab .agent-grid.is-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 60+ verification files would otherwise push the rest of overview several
+     screens down; give the list its own bounded, touch-friendly scroll box. */
+  .view.detail-view .task-detail-main .verify-links {
+    max-height: 280px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--paper-2);
+  }
+  .view.detail-view .task-detail-main .verify-links .mini-file {
+    display: flex;
+    width: 100%;
+    min-height: 36px;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 7px 8px;
+    border-style: solid;
+    border-color: transparent;
+    background: var(--paper);
+    font-size: 11.5px;
+    line-height: 1.5;
+    text-align: left;
+  }
+
+  /* Artifacts: a 60-file side list made the preview unreachable on a phone.
+     Let the file list own a bounded scroll so the preview stays right below. */
+  .view.detail-view .artifact-side {
+    max-height: min(340px, 44vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* E2E log modal title contains a long run id; let it wrap instead of pushing the
+     close button off the right edge (verify-tab.jsx adds .verify-log-modal). */
+  .modal.verify-log-modal .modal-head > div { min-width: 0; }
+  .modal.verify-log-modal .modal-head h2 { overflow-wrap: anywhere; word-break: break-word; }
+}
+
+/* Tablet (641–960): the 6-stage dense rail is horizontal here; shrink the label
+   typography so "（Reviewer）" doesn't break into dangling lines at 768. */
+@media (min-width: 641px) and (max-width: 960px) {
+  .view.detail-view .task-detail-main .stage-rail.is-dense:not(.is-stacked) .stage-label,
+  .view.detail-view .task-detail-main .stage-rail.is-long:not(.is-stacked) .stage-label {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .view.detail-view .task-detail-main .stage-rail.is-dense:not(.is-stacked) .stage-label em,
+  .view.detail-view .task-detail-main .stage-rail.is-long:not(.is-stacked) .stage-label em {
+    font-size: 11px;
+    white-space: nowrap;
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  /* ---------------------------------------------------------------- header */
+  .view.detail-view .task-head {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .view.detail-view .task-head-main { width: 100%; min-width: 0; }
+  .view.detail-view .eyebrow {
+    flex-wrap: wrap;
+    row-gap: 5px;
+    column-gap: 6px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    line-height: 1.5;
+  }
+  .view.detail-view .eyebrow-code { white-space: nowrap; }
+  .view.detail-view .eyebrow .task-project-tag {
+    text-transform: none;
+    letter-spacing: .01em;
+    max-width: 100%;
+  }
+  .view.detail-view .eyebrow .task-wf.task-wf-lg {
+    padding: 2px 8px 2px 6px;
+    font-size: 11.5px;
+  }
+
+  /* Title: 26px on the phone; the AI badge flows inline after the last title line
+     instead of occupying a whole extra row. */
+  .view.detail-view .task-title-row { display: block; margin: 7px 0 6px; }
+  .view.detail-view .task-title-row h1 {
+    display: inline;
+    margin: 0;
+    font-size: 26px;
+    line-height: 1.32;
+    letter-spacing: -.01em;
+  }
+  .view.detail-view .task-title-ai {
+    vertical-align: middle;
+    margin-left: 4px;
+    padding: 2px 7px;
+    font-size: 11px;
+    transform: translateY(-1px);
+  }
+
+  .view.detail-view .task-head-actions {
+    width: 100%;
+    padding-top: 0;
+    justify-content: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .view.detail-view .task-head-actions .btn { min-height: 40px; }
+
+  /* ------------------------------------------------ deploy gate (Tester waits
+     for the human to deploy): 15px controls / 13px labels like every other
+     mobile form; the desktop branch row (150px name + 180px input) stacked
+     into two lines so it fits a 360px phone. */
+  .view.detail-view .deploy-gate-card { margin: 12px 0 14px; }
+  .view.detail-view .deploy-gate-head { flex-wrap: wrap; gap: 9px; padding: 12px 12px 11px; }
+  .view.detail-view .deploy-gate-head > div { flex: 1 1 200px; min-width: 0; }
+  .view.detail-view .deploy-gate-head h2 { font-size: 15px; }
+  .view.detail-view .deploy-gate-head p { font-size: 12.5px; line-height: 1.6; }
+  .view.detail-view .deploy-gate-badge { margin-left: auto; font-size: 11.5px; }
+  .view.detail-view .deploy-gate-body { padding: 12px; }
+  .view.detail-view .deploy-branches { margin-bottom: 12px; }
+  .view.detail-view .deploy-label { margin-bottom: 8px; font-size: 13px; line-height: 1.45; }
+  .view.detail-view .deploy-label .optional,
+  .view.detail-view .deploy-gate-body .optional { font-size: 12px; }
+  .view.detail-view .deploy-branch-row { flex-wrap: wrap; gap: 6px 10px; padding: 9px 10px; margin-bottom: 6px; border-radius: var(--r-md); }
+  .view.detail-view .deploy-branch-name { flex: 1 1 100%; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .view.detail-view .deploy-branch-name b { font-size: 13px; }
+  .view.detail-view .deploy-branch-name .mono { font-size: 12px; overflow-wrap: anywhere; }
+  .view.detail-view .deploy-branch-commit { flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px 8px; }
+  .view.detail-view .deploy-head { font-size: 11.5px; }
+  .view.detail-view .deploy-branch-commit input { flex: 1 1 160px; width: auto; min-width: 0; min-height: 42px; padding: 8px 10px; font-size: 14px; border-radius: var(--r-input); }
+  .view.detail-view .deploy-gate-body .field-row { margin-bottom: 0; gap: 12px; }
+  .view.detail-view .deploy-gate-body .field-row.two { grid-template-columns: minmax(0, 1fr); }
+  .view.detail-view .deploy-gate-body > .field-row,
+  .view.detail-view .deploy-gate-body > .field { margin-bottom: 12px; }
+  .view.detail-view .deploy-gate-body .field { gap: 6px; }
+  .view.detail-view .deploy-gate-body .field > label { font-size: 13px; line-height: 1.45; margin-bottom: 0; }
+  .view.detail-view .deploy-gate-body input { min-height: 42px; }
+  .view.detail-view .deploy-gate-actions { flex-direction: column; align-items: stretch; gap: 9px; margin-top: 12px; }
+  .view.detail-view .deploy-gate-hint { flex: none; min-width: 0; font-size: 12px; line-height: 1.55; }
+  .view.detail-view .deploy-gate-actions .btn { width: 100%; min-height: 44px; justify-content: center; }
+
+  /* ---------------------------------------------------------- action banner */
+  .view.detail-view .task-action-banner {
+    margin-bottom: 12px;
+    padding: 12px 13px 11px;
+    border-radius: var(--r-lg);
+  }
+  .view.detail-view .task-action-head { align-items: flex-start; gap: 8px; }
+  .view.detail-view .task-action-icon { width: 32px; height: 32px; border-radius: var(--r-input); }
+  .view.detail-view .task-action-titlewrap { padding-top: 1px; gap: 0; }
+  .view.detail-view .task-action-kicker { font-size: 11px; }
+  .view.detail-view .task-action-title { font-size: 15.5px; line-height: 1.4; }
+
+  /* 签收 / 退回 / 看产物: one equal-width row (wraps 2-up only if there are >3). */
+  .view.detail-view .task-action-btns {
+    width: 100%;
+    margin-top: 4px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .view.detail-view .task-action-btns > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 12.5px;
+    white-space: nowrap;
+    justify-content: center;
+  }
+  .view.detail-view .task-action-btns > .btn svg { flex: none; }
+
+  .view.detail-view .task-action-body { margin-top: 8px; padding-left: 0; }
+  .view.detail-view .task-action-body > p { font-size: 12.5px; line-height: 1.65; }
+  .view.detail-view .task-action-summary { font-size: 12.5px; line-height: 1.68; }
+  .view.detail-view .task-action-summary .md { font-size: 12.5px; line-height: 1.68; }
+  .view.detail-view .task-action-footnote { margin-top: 6px; font-size: 11.5px; line-height: 1.55; }
+  .view.detail-view .task-action-error { font-size: 12.5px; line-height: 1.6; }
+  .view.detail-view .task-action-qtext { font-size: 12.5px; line-height: 1.65; }
+
+  /* ------------------------------------------------------------- stage card */
+  .view.detail-view .stage-card {
+    padding: 13px 13px 11px;
+    margin-bottom: 14px;
+    border-radius: var(--r-lg);
+  }
+  .view.detail-view .stage-rail.is-dense:not(.is-stacked) .stage,
+  .view.detail-view .stage-rail.is-long:not(.is-stacked) .stage {
+    min-height: 32px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .view.detail-view .stage-label { font-size: 12.5px; }
+  .view.detail-view .stage-inline-detail { margin-top: 10px; padding-top: 10px; }
+  .view.detail-view .stage-inline-head { gap: 5px 7px; line-height: 1.5; }
+  .view.detail-view .stage-inline-name { font-size: 13px; }
+  .view.detail-view .stage-inline-desc { margin-top: 5px; font-size: 12px; line-height: 1.6; }
+  .view.detail-view .stage-inline-summary { margin-top: 8px; padding: 9px 10px; font-size: 12.5px; line-height: 1.7; }
+  .view.detail-view .stage-inline-summary .md { font-size: 12.5px; line-height: 1.7; }
+  .view.detail-view .stage-inline-attempts > summary,
+  .view.detail-view .stage-inline-deliverables > summary {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    min-height: 40px;
+    padding: 9px 10px;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .view.detail-view .stage-inline-attempts .se-attempts { padding: 0 7px 8px; }
+  .view.detail-view .stage-inline-deliverables .se-deliverables { padding: 0 7px 8px; }
+  .view.detail-view .stage-live { font-size: 12.5px; gap: 6px 8px; }
+  .view.detail-view .stage-live .live-dot { margin-left: 4px; }
+
+  /* ------------------------------------------------------------------ tabs */
+  /* One row, equal width, count badge inline after the label (no overlap). */
+  .view.detail-view .task-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 2px;
+    margin: -6px -16px 14px;
+    padding: 6px 16px 0;
+    overflow-x: visible;
+  }
+  .view.detail-view .task-tabs .tab {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 2px 11px;
+    font-size: 13px;
+  }
+  .view.detail-view .task-tabs .tab-label { white-space: nowrap; }
+  .view.detail-view .task-tabs .tab-count {
+    position: static;
+    top: auto;
+    right: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 11px;
+    line-height: 1;
+  }
+  .view.detail-view .task-tabs .tab.is-on .tab-count { box-shadow: none; }
+
+  /* --------------------------------------------------------------- overview */
+  .view.detail-view .task-detail-grid { gap: 14px; }
+  .view.detail-view .overview-grid { gap: 12px; }
+  .view.detail-view .overview-main { gap: 12px; }
+  .view.detail-view .overview-main > .card { border-radius: var(--r-lg); }
+  .view.detail-view .overview-main .card-head { margin-bottom: 10px; }
+  .view.detail-view .prompt-read { font-size: 13.5px; line-height: 1.75; }
+
+  /* Key outcomes: label over value so long links / branch names get the full width. */
+  .view.detail-view .outcome-list { gap: 9px; margin: 2px 0 12px; padding: 9px 10px; }
+  .view.detail-view .outcome-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    align-items: start;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .view.detail-view .outcome-kind { min-width: 0; font-size: 11px; line-height: 1.5; }
+  .view.detail-view .outcome-link {
+    font-size: 12.5px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .view.detail-view .outcome-branch {
+    display: block;
+    padding: 3px 7px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .view.detail-view .outcome-meta { font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+
+  .view.detail-view .deliverable-strip { margin-top: 12px; padding-top: 10px; }
+  .view.detail-view .strip-label { margin-bottom: 6px; font-size: 11.5px; }
+  .view.detail-view .file-chips { gap: 6px; }
+  .view.detail-view .file-chip {
+    max-width: 100%;
+    align-items: flex-start;
+    padding: 7px 9px;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: left;
+    white-space: normal;
+  }
+  .view.detail-view .file-chip > span { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+  .view.detail-view .file-chip em { flex: none; white-space: nowrap; }
+
+  /* Quality gates: single column; gate text reads in full. */
+  .view.detail-view .gate-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .view.detail-view .gate-card { padding: 11px 12px; border-radius: var(--r-12); }
+  .view.detail-view .gate-meta { margin-top: 6px; font-size: 11px; }
+  .view.detail-view .gate-text.gate-md { margin-top: 6px; }
+  .view.detail-view .gate-text.gate-md .md { font-size: 12.5px; line-height: 1.7; }
+  .view.detail-view .gate-text.gate-md .md ul,
+  .view.detail-view .gate-text.gate-md .md ol { padding-left: 1.2em; }
+  .view.detail-view .verify-links { max-height: 250px; }
+  .view.detail-view .verify-links .mini-file { min-height: 38px; padding: 8px 8px; font-size: 11.5px; }
+
+  /* -------------------------------------------------------------- side cards */
+  .view.detail-view .task-detail-side {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+  }
+  .view.detail-view .task-detail-side .task-side-props { width: 100%; grid-column: auto; }
+  .view.detail-view .task-side-card { padding: 13px 13px; border-radius: var(--r-lg); }
+  .view.detail-view .task-side-card h2 { font-size: 14px; }
+  .view.detail-view .task-side-head { margin-bottom: 9px; }
+  .view.detail-view .task-side-count { font-size: 11px; padding: 1px 8px; }
+
+  .view.detail-view .task-detail-side .task-prop {
+    grid-template-columns: 60px minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+    padding: 8px 0;
+    font-size: 12.5px;
+  }
+  .view.detail-view .task-detail-side .task-prop > span:first-child { font-size: 11.5px; }
+  .view.detail-view .task-prop-text,
+  .view.detail-view .task-prop-ro { font-size: 12.5px; line-height: 1.5; }
+  .view.detail-view .task-detail-side .project-picker { width: 100%; max-width: none; }
+  .view.detail-view .task-detail-side .project-picker-trigger {
+    height: 40px;
+    padding: 4px 10px 4px 12px;
+    border-radius: var(--r-md);
+    font-size: 13px;
+  }
+  .view.detail-view .project-picker-option { min-height: 42px; padding: 8px 10px; font-size: 13px; }
+  .view.detail-view .project-picker-opt-name { font-size: 13px; }
+
+  .view.detail-view .task-progress { height: 7px; margin: 5px 0 7px; }
+  .view.detail-view .task-side-stage { padding: 8px 9px; font-size: 12px; line-height: 1.55; }
+  .view.detail-view .task-side-links button { min-height: 42px; padding: 9px 1px; font-size: 13px; }
+  .view.detail-view .task-side-links button > span { font-size: 11.5px; }
+
+  .view.detail-view .task-side-stats { gap: 6px; margin-bottom: 8px; }
+  .view.detail-view .task-side-stats > div { padding: 8px 4px; border-radius: var(--r-input); }
+  .view.detail-view .task-side-stats b { font-size: 18px; }
+  .view.detail-view .task-side-stats span { font-size: 11px; }
+  .view.detail-view .task-side-artifact { min-height: 38px; padding: 7px 4px; font-size: 12.5px; }
+  .view.detail-view .task-side-more { padding: 5px 0; font-size: 12.5px; }
+
+  .view.detail-view .task-side-run { min-height: 46px; padding: 9px 4px; }
+  .view.detail-view .task-side-run-title b { font-size: 13px; }
+  .view.detail-view .task-side-run-title i { font-size: 11px; }
+  .view.detail-view .task-side-run-sub { font-size: 11px; }
+  .view.detail-view .task-side-run-time { font-size: 11px; }
+  .view.detail-view .task-side-runs-all { min-height: 42px; padding: 10px 2px 2px; }
+  .view.detail-view .task-side-runs-all-label { font-size: 12.5px; }
+  .view.detail-view .task-side-runs-all-count { font-size: 11px; }
+  .view.detail-view .task-side-activity .activity-item { padding: 7px 0; }
+  .view.detail-view .task-side-activity .activity-text { font-size: 12px; line-height: 1.6; }
+  .view.detail-view .task-side-activity .activity-meta { font-size: 11px; }
+  .view.detail-view .task-side-none { font-size: 12px; }
+
+  /* --------------------------------------------------------------- sessions */
+  .view.detail-view .sessions-tab .card-head { flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; }
+  .view.detail-view .sessions-tab .card-head > div { flex: 1 1 100%; }
+  .view.detail-view .sessions-tab .count-chip { flex: none; white-space: nowrap; }
+  .view.detail-view .topo-top { gap: 8px; }
+  .view.detail-view .sess-card { padding: 12px 13px; }
+  .view.detail-view .sess-name { font-size: 14px; }
+  .view.detail-view .sess-id { font-size: 11px; overflow-wrap: anywhere; }
+  .view.detail-view .sess-signals { gap: 4px 5px; }
+  .view.detail-view .agent-card { padding: 10px 11px; }
+  .view.detail-view .agent-ext { font-size: 11px; }
+  .view.detail-view .flow-scroll { max-height: min(500px, 56vh); -webkit-overflow-scrolling: touch; }
+  .view.detail-view .flow-text { font-size: 12.5px; }
+  .view.detail-view .flow-route-reason { font-size: 12px; }
+  .view.detail-view .sess-footline { font-size: 12px; line-height: 1.65; }
+  .view.detail-view .handoff-card { padding: 9px 10px; }
+
+  /* -------------------------------------------------------------- artifacts */
+  .view.detail-view .artifact-layout { gap: 12px; }
+  /* 高度对齐整行：移动端 item 高 53px，2 个交付文件 + 2 个验收记录后正好在 286px 处收边，
+     初始位置不再把“验收记录”的第 3 行切半；底部 16px 渐隐同时提示“可继续滚动”。 */
+  .view.detail-view .artifact-side {
+    max-height: min(288px, 40vh); padding: 10px 8px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent 100%);
+  }
+  .view.detail-view .artifact-group-label { padding: 4px 7px 5px; font-size: 11px; }
+  .view.detail-view .artifact-item { min-height: 44px; padding: 8px; }
+  .view.detail-view .art-name { font-size: 12.5px; line-height: 1.45; }
+  .view.detail-view .art-name em { font-size: 11px; }
+  .view.detail-view .artifact-preview { border-radius: var(--r-lg); }
+  .view.detail-view .preview-head { gap: 8px; padding: 10px 12px; }
+  .view.detail-view .preview-title { flex-wrap: wrap; row-gap: 3px; min-width: 0; }
+  .view.detail-view .preview-title b {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.45;
+  }
+  .view.detail-view .preview-head-actions { width: 100%; gap: 6px; }
+  .view.detail-view .preview-head-actions .btn {
+    flex: 1 1 0;
+    min-height: 40px;
+    justify-content: center;
+  }
+  .view.detail-view .preview-scroll { max-height: 62vh; padding: 14px 14px; }
+  .view.detail-view .preview-scroll .md { font-size: 13.5px; line-height: 1.75; }
+  .view.detail-view .preview-pre { max-height: 62vh; padding: 13px 12px; font-size: 11.5px; }
+  .view.detail-view .binary-preview { padding: 22px 14px; }
+
+  /* ----------------------------------------------------------------- verify */
+  .view.detail-view .verify-tab { gap: 12px; }
+  .view.detail-view .verify-head { gap: 8px 10px; }
+  .view.detail-view .verify-actions { width: 100%; gap: 6px; }
+  .view.detail-view .verify-actions .btn { flex: 1 1 auto; min-height: 40px; justify-content: center; }
+  .view.detail-view .verify-progress-banner { margin: 8px 0 10px; gap: 5px 8px; padding: 9px 10px; font-size: 11.5px; line-height: 1.55; }
+  .view.detail-view .verify-progress-banner b { font-size: 12.5px; }
+  .view.detail-view .verify-grid { gap: 12px; }
+  .view.detail-view .verify-profile-title { margin-bottom: 7px; font-size: 12px; }
+  .view.detail-view .verify-kv { grid-template-columns: 74px minmax(0, 1fr); gap: 6px 10px; font-size: 12px; }
+  .view.detail-view .verify-chip { max-width: 100%; align-items: baseline; line-height: 1.5; }
+  .view.detail-view .verify-chip b { flex: none; white-space: nowrap; }
+  .view.detail-view .verify-gate-summary { padding-top: 11px; }
+  .view.detail-view .verify-gate-meta { gap: 4px 10px; font-size: 11px; }
+  .view.detail-view .verify-gate-text { font-size: 12.5px; line-height: 1.68; }
+  .view.detail-view .verify-check { padding: 9px 10px; }
+  .view.detail-view .verify-check-head { gap: 5px 6px; }
+  .view.detail-view .verify-check-reqs { margin-left: 0; }
+  .view.detail-view .verify-check-detail { font-size: 12px; }
+  .view.detail-view .verify-failure { padding: 9px 10px; }
+  .view.detail-view .verify-run { padding: 9px 10px; }
+  .view.detail-view .verify-run-main { gap: 5px 8px; font-size: 11.5px; }
+  .view.detail-view .verify-run-cmd { font-size: 11px; }
+  .view.detail-view .verify-run-links { gap: 4px 8px; }
+  .view.detail-view .verify-active-env { padding: 9px 10px; }
+  .view.detail-view .verify-svc { gap: 4px 7px; }
+  .view.detail-view .verify-archive-note { padding: 11px 12px; gap: 9px; }
+  .view.detail-view .verify-archive-note b { font-size: 13px; }
+  .view.detail-view .verify-archive-note p { font-size: 12px; line-height: 1.6; }
+  .view.detail-view .verify-remote-banner { padding: 11px 12px; gap: 9px; }
+  .view.detail-view .verify-remote-meta { gap: 5px 9px; }
+  .view.detail-view .verify-remote-meta a { overflow-wrap: anywhere; word-break: break-all; }
+
+  /* --------------------------------------------------- archived read-only */
+  .view.detail-view .archive-banner { margin-bottom: 12px; padding: 12px 12px 11px; gap: 9px; }
+  .view.detail-view .archive-banner-head > b { font-size: 14px; }
+  .view.detail-view .archive-banner p { font-size: 12px; line-height: 1.62; }
+  .view.detail-view .archive-banner-meta { gap: 4px 12px; font-size: 11px; line-height: 1.5; }
+  .view.detail-view .task-back-link { min-height: 36px; padding: 6px 9px 6px 6px; font-size: 12.5px; margin-bottom: 4px; }
+
+  /* ------------------------------------------- task-detail owned modals */
+  /* Runs / 运行记录 modal (global modal shell is a bottom sheet from mobile-shell). */
+  .view.detail-view .run-focus-toolbar { margin: -2px 0 8px; }
+  .view.detail-view .run-focus-toolbar .link-btn { min-height: 36px; padding: 6px 0; font-size: 12px; }
+  .modal .run-card { border-radius: var(--r-12); }
+  .modal .run-head { padding: 11px 12px; gap: 8px; }
+  .modal .run-head-left { gap: 6px 8px; }
+  .modal .run-head-right { gap: 6px 10px; font-size: 11px; }
+  .modal .run-body { padding: 2px 12px 12px; }
+  .modal .run-io-grid { gap: 8px; }
+  .modal .run-io-pre { font-size: 11px; max-height: 220px; }
+  .modal .run-io-out { max-height: 260px; }
+  .modal .run-final-body { padding: 10px 11px; }
+  .modal .run-submeta { font-size: 11px; gap: 4px 10px; }
+  .modal .run-prompt pre { font-size: 11px; }
+  .modal .runs-usage { padding: 10px 11px; }
+  .modal .run-error { font-size: 12px; }
+
+  /* Archive confirm / return / change-workflow modals: let inner content use the width. */
+  .modal .archive-confirm-hero { padding: 11px 12px; gap: 9px; }
+  .modal .archive-confirm-list li { font-size: 12px; line-height: 1.6; }
+  .modal .archive-confirm-warn { font-size: 12px; line-height: 1.55; }
+  .modal .wf-change-opt { padding: 10px 11px; gap: 9px; }
+  .modal .wf-change-name { font-size: 13px; }
+  .modal .wf-change-desc { font-size: 12px; line-height: 1.55; }
+  .modal .wf-change-list { gap: 7px; }
+  .modal .modal-actions .modal-note { line-height: 1.5; }
+
+  /* Verify tab log modal + report drawer content. */
+  .modal .verify-log-body { max-height: 56vh; font-size: 11px; }
+  .verify-doc-drawer .trace-drawer-head { padding: 13px 14px 10px; }
+  .verify-doc-drawer .trace-drawer-body { padding: 12px 12px 16px; }
+  .verify-doc-drawer .trace-drawer-foot { padding: 8px 12px; }
+  .verify-doc-drawer .trace-drawer-title h2 { font-size: 16px; }
+  .verify-doc-drawer .verify-drawer-tab { min-height: 36px; padding: 7px 11px; font-size: 12.5px; }
+  .verify-doc-drawer .verify-json { font-size: 11px; padding: 11px; }
+  .verify-doc-drawer .verify-check { padding: 9px 10px; }
+  .verify-doc-drawer .verify-drawer-h { font-size: 13px; }
+}
+
+/* At ≤380 the 5-tab row gets tight; shave label size a hair, keep all visible. */
+@media (max-width: 380px) {
+  .view.detail-view .task-tabs .tab { font-size: 12.5px; gap: 3px; }
+  .view.detail-view .task-tabs .tab-count { min-width: 18px; height: 17px; padding: 0 3px; font-size: 11px; }
+  .view.detail-view .task-action-btns > .btn { padding: 0 6px; font-size: 12px; gap: 3px; }
+  .view.detail-view .task-title-row h1 { font-size: 25px; }
+}
+
+/* Mobile-only back link for task detail: desktop keeps the clickable topbar breadcrumb,
+   which is hidden on phones where the header becomes the workspace switcher. */
+.task-back-mobile { display: none; }
+@media (max-width: 640px) {
+  .view.detail-view .task-back-mobile { display: inline-flex; margin-bottom: 4px; }
+  .view.detail-view .task-back-mobile + .task-head { margin-top: 0; }
+}

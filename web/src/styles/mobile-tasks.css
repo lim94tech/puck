@@ -1,0 +1,560 @@
+/* ==========================================================================
+   Mobile adaptation · 任务列表 / 待办 / 已归档
+   Owned by tasks-mobile. Imported last in main.jsx so these rules win over
+   base / theme / refresh / archive / board / projects.
+   Scope: only .tasks-view / .todos-view / .archived-view.
+   Breakpoints:
+     ≤960px  tablet + phone: readable two-line task titles, wrapping group names
+     ≤640px  phone: compact swipeable filter strips, full-width search/sort,
+                    thumb-friendly todo cards, compact read-only archive page
+   Desktop (>960px) is intentionally untouched.
+   ========================================================================== */
+
+/* The filter pills are wrapped in their own strip in todos.jsx so the count can
+   stay pinned on phones while the pills swipe. Desktop keeps the old single row. */
+.todos-view .todo-filter-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+
+/* ==========================================================================
+   ≤960px · tablet + phone
+   ========================================================================== */
+@media (max-width: 960px) {
+  /* List / group rows: let task titles use two readable lines instead of a
+     single nowrap ellipsis (base.css keeps one truncated line on desktop). */
+  .tasks-view .task-list .task-title,
+  .tasks-view .task-group-list .task-title,
+  .archived-view .task-list .task-title,
+  .archived-view .task-group-list .task-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.45;
+    margin-top: 5px;
+  }
+
+  /* Group headers: long project names wrap instead of ellipsis on touch sizes. */
+  .tasks-view .task-group-title b,
+  .archived-view .task-group-title b { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .tasks-view .task-group-title em,
+  .archived-view .task-group-title em { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* ==========================================================================
+   ≤640px · phone
+   ========================================================================== */
+@media (max-width: 640px) {
+
+  /* ------------------------------------------------------------------------
+     1. 任务 / 已归档 toolbar — compact one-line swipe strips
+     The desktop toolbar wraps its 3–4 filter rows into 6–10 lines on a phone
+     (360px: 567px tall, first task below the fold). Each row becomes a single
+     horizontal scroll strip with a sticky label; search is full width and
+     sort + view switch share the next row.
+     ------------------------------------------------------------------------ */
+  .tasks-view .tasks-toolbar,
+  .archived-view .archived-toolbar {
+    padding: 10px 12px 8px;
+    margin-bottom: 10px;
+    border-radius: var(--r-lg);
+  }
+
+  .tasks-view .tasks-toolbar .filter-row,
+  .tasks-view .tasks-toolbar .tasks-groupby-row,
+  .archived-view .archived-toolbar .filter-row,
+  .archived-view .archived-toolbar .archived-groupby-row {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 5px;
+    margin: 0 0 5px;
+    padding: 1px 0 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .tasks-view .tasks-toolbar .filter-row::-webkit-scrollbar,
+  .tasks-view .tasks-toolbar .tasks-groupby-row::-webkit-scrollbar,
+  .archived-view .archived-toolbar .filter-row::-webkit-scrollbar,
+  .archived-view .archived-toolbar .archived-groupby-row::-webkit-scrollbar { display: none; }
+  .tasks-view .tasks-toolbar .filter-row > *,
+  .tasks-view .tasks-toolbar .tasks-groupby-row > *,
+  .archived-view .archived-toolbar .filter-row > *,
+  .archived-view .archived-toolbar .archived-groupby-row > * { flex-shrink: 0; }
+
+  /* Row label stays pinned at the left edge while pills swipe underneath. */
+  .tasks-view .tasks-toolbar .filter-row > .tasks-wf-filter-label,
+  .tasks-view .tasks-toolbar .tasks-groupby-row > .tasks-wf-filter-label,
+  .archived-view .archived-toolbar .filter-row > .archived-filter-label,
+  .archived-view .archived-toolbar .archived-groupby-row > .archived-filter-label {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 0 8px 0 0;
+    background: var(--paper);
+    box-shadow: var(--shadow-sticky);
+  }
+
+  /* Group-by row keeps its dashed separator and is a swipe strip as well. */
+  .tasks-view .tasks-toolbar .tasks-groupby-row,
+  .archived-view .archived-toolbar .archived-groupby-row {
+    margin-top: 3px;
+    padding-top: 7px;
+    border-top: 1px dashed var(--line-2);
+  }
+
+  /* Same pill density in list / board / group modes and on the archive page. */
+  .tasks-view .tasks-toolbar .filter-row .filter-pill,
+  .tasks-view .tasks-toolbar .tasks-groupby-row .filter-pill,
+  .archived-view .archived-toolbar .filter-row .filter-pill,
+  .archived-view .archived-toolbar .archived-groupby-row .filter-pill {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  /* Search on its own full-width row, then sort + view switch side by side. */
+  .tasks-view .artlib-bar-row,
+  .archived-view .artlib-bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .tasks-view .artlib-search,
+  .archived-view .artlib-search {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    border-radius: var(--r-12);
+  }
+  .tasks-view .artlib-field,
+  .archived-view .artlib-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 40px;
+    padding: 0 6px 0 10px;
+    justify-content: space-between;
+  }
+  .tasks-view .artlib-viewswitch,
+  .archived-view .artlib-viewswitch {
+    flex: none;
+    margin-left: 0;
+    height: 46px;
+  }
+  .tasks-view .artlib-viewswitch button,
+  .archived-view .artlib-viewswitch button { height: 40px; padding: 0 9px; }
+
+  .tasks-view .artlib-bar-meta,
+  .archived-view .artlib-bar-meta {
+    margin-top: 7px;
+    padding-top: 7px;
+    font-size: 11.5px;
+  }
+  .tasks-view .artlib-clear,
+  .archived-view .artlib-clear { flex: none; white-space: nowrap; min-height: 32px; padding: 4px 6px; }
+  /* Long filter summary (e.g. 0 / 18 个任务（已筛选）· 当前没有需要你处理的任务） may wrap,
+     but the 清空筛选 action must stay on one line. */
+  .tasks-view .artlib-bar-meta > span:first-child,
+  .archived-view .artlib-bar-meta > span:first-child { min-width: 0; }
+
+  /* ------------------------------------------------------------------------
+     2. 任务列表 / 分组 / 已归档列表 — airy rows, 2-line titles, thin right rail
+     ------------------------------------------------------------------------ */
+  .tasks-view .tasks-panel,
+  .archived-view .archived-list-panel { padding: 8px; }
+  .tasks-view .task-list,
+  .archived-view .task-list { margin: 0; gap: 0; }
+
+  .tasks-view .task-row,
+  .archived-view .task-row {
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px 8px;
+    border-radius: var(--r-md);
+  }
+  .tasks-view .task-row-top,
+  .archived-view .task-row-top { gap: 5px 6px; }
+  .tasks-view .task-row .task-project-tag,
+  .archived-view .task-row .task-project-tag { max-width: 100%; }
+  .tasks-view .task-row .task-meta,
+  .archived-view .task-row .task-meta { margin-top: 4px; gap: 2px 10px; }
+
+  /* Dots + chevron stay, but use less of the row width so the title gets 2 lines. */
+  .tasks-view .task-row-right,
+  .archived-view .task-row-right { gap: 4px; align-self: center; }
+  .tasks-view .task-row-right .rail-dot,
+  .archived-view .task-row-right .rail-dot { margin-left: 7px; }
+  .tasks-view .task-row-right .task-chev,
+  .archived-view .task-row-right .task-chev { width: 15px; height: 15px; }
+
+  /* 分组视图 */
+  .tasks-view .task-groups,
+  .archived-view .task-groups { gap: 10px; }
+  .tasks-view .task-group-card,
+  .archived-view .task-group-card { border-radius: var(--r-lg); }
+  .tasks-view .task-group-head,
+  .archived-view .task-group-head { gap: 7px; padding: 10px; min-height: 52px; }
+  .tasks-view .task-group-chev,
+  .archived-view .task-group-chev { width: 18px; }
+  .tasks-view .task-group-icon,
+  .archived-view .task-group-icon { width: 28px; height: 28px; border-radius: var(--r-sm); }
+  .tasks-view .task-group-title b,
+  .archived-view .task-group-title b { font-size: 13.5px; }
+  .tasks-view .task-group-title em,
+  .archived-view .task-group-title em { font-size: 11px; }
+  .tasks-view .task-group-count,
+  .archived-view .task-group-count { min-width: 24px; padding: 2px 7px; font-size: 11.5px; }
+  .tasks-view .task-group-list,
+  .archived-view .task-group-list { padding: 3px 8px 8px; }
+  .tasks-view .task-group-list .task-row,
+  .archived-view .task-group-list .task-row { padding: 11px 8px; margin: 5px 0; }
+
+  /* ------------------------------------------------------------------------
+     3. 看板 — single column on phones, no nested scroll, compact empty columns
+     ------------------------------------------------------------------------ */
+  .tasks-view .task-flow-head,
+  .archived-view .task-flow-head { margin: 0 2px 8px; gap: 4px 8px; }
+  .tasks-view .task-flow-sub,
+  .archived-view .task-flow-sub { white-space: normal; }
+  .tasks-view .task-flow-board,
+  .archived-view .task-flow-board { gap: 10px; }
+
+  .tasks-view .task-flow-board .task-board-col,
+  .archived-view .task-flow-board .task-board-col { max-height: none; border-radius: var(--r-12); }
+  .tasks-view .task-flow-board .task-board-head,
+  .archived-view .task-flow-board .task-board-head { padding: 8px 11px; }
+  .tasks-view .task-flow-board .task-board-list,
+  .archived-view .task-flow-board .task-board-list {
+    max-height: none;
+    overflow-y: visible;
+    gap: 7px;
+    padding: 8px;
+  }
+
+  /* Empty columns: a compact one-line hint instead of a 190px empty card. */
+  .tasks-view .task-flow-board .task-board-empty,
+  .archived-view .task-flow-board .task-board-empty {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px 8px;
+    min-height: 0;
+    padding: 11px 12px 12px;
+    text-align: left;
+  }
+  .tasks-view .task-flow-board .task-board-empty-ico,
+  .archived-view .task-flow-board .task-board-empty-ico {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 0;
+    border-radius: var(--r-input);
+  }
+  .tasks-view .task-flow-board .task-board-empty-hint,
+  .archived-view .task-flow-board .task-board-empty-hint { max-width: none; flex: 1 1 140px; }
+
+  /* Board cards: slightly larger title than desktop's dense 12.8px. */
+  .tasks-view .task-flow-board .task-board-list .task-card.is-compact,
+  .archived-view .task-flow-board .task-board-list .task-card.is-compact { padding: 10px 10px 9px; gap: 4px; }
+  .tasks-view .task-flow-board .task-board-list .task-card.is-compact .task-card-title,
+  .archived-view .task-flow-board .task-board-list .task-card.is-compact .task-card-title { font-size: 13.5px; line-height: 1.45; }
+
+  /* 已结束任务 tray */
+  .tasks-view .task-ended-panel { margin-top: 10px; border-radius: var(--r-12); }
+  .tasks-view .task-ended-head { padding: 10px 12px; gap: 8px; }
+  .tasks-view .task-ended-heading { align-items: flex-start; gap: 8px; }
+  .tasks-view .task-ended-headtext h2 { font-size: 14px; }
+  .tasks-view .task-ended-sub { font-size: 11px; line-height: 1.55; }
+  .tasks-view .task-ended-head-right { gap: 8px; }
+  .tasks-view .task-ended-tabs { width: 100%; padding: 3px; gap: 3px; }
+  .tasks-view .task-ended-tab { height: 36px; padding: 0 6px; font-size: 12px; }
+  .tasks-view .task-ended-grid { padding: 8px; gap: 7px; }
+  .tasks-view .task-ended-grid .task-card.is-compact { padding: 10px 10px 9px; }
+  .tasks-view .task-ended-more { min-height: 36px; height: auto; padding: 6px 10px; }
+
+  /* 空态 */
+  .tasks-view .empty,
+  .archived-view .empty,
+  .todos-view .empty { padding: 28px 12px 26px; }
+  .tasks-view .empty-text,
+  .archived-view .empty-text,
+  .todos-view .empty-text { font-size: 12.5px; line-height: 1.65; }
+
+  /* ------------------------------------------------------------------------
+     4. 已归档 — keep every read-only notice, just tighten the rhythm
+     ------------------------------------------------------------------------ */
+  .archived-view .archived-page-head { margin-bottom: 10px; }
+  .archived-view .archived-page-head .page-desc { font-size: 12px; line-height: 1.6; }
+  .archived-view .archive-page-note {
+    padding: 9px 11px;
+    gap: 8px;
+    margin-bottom: 10px;
+    border-radius: var(--r-12);
+  }
+  .archived-view .archive-page-note-ico { width: 26px; height: 26px; border-radius: var(--r-sm); }
+  .archived-view .archive-page-note b { font-size: 12.5px; }
+  .archived-view .archive-page-note p { font-size: 11.5px; line-height: 1.58; }
+
+  /* ------------------------------------------------------------------------
+     5. 待办 — swipeable filter strip + pinned count, readable cards, big CTA
+     ------------------------------------------------------------------------ */
+  .todos-view .page-head { margin-bottom: 14px; }
+  .todos-view .todo-filter-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .todos-view .todo-filter-pills {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: 5px;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 1px 0 2px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .todos-view .todo-filter-pills::-webkit-scrollbar { display: none; }
+  .todos-view .todo-filter-pills .filter-pill { flex: none; }
+  .todos-view .todo-filter-count { flex: none; margin-left: 0; font-size: 11.5px; }
+
+  .todos-view .todo-list { gap: 10px; }
+  .todos-view .todo-item { padding: 12px; border-radius: var(--r-lg); }
+  .todos-view .todo-item-head { gap: 5px 6px; }
+  .todos-view .todo-updated { margin-left: 0; }
+  .todos-view .todo-title-btn {
+    font-size: 16.5px;
+    line-height: 1.42;
+    margin: 8px 0 4px;
+    overflow-wrap: anywhere;
+  }
+  .todos-view .todo-meta { gap: 4px 12px; font-size: 11.5px; line-height: 1.5; }
+  .todos-view .todo-ask { margin-top: 9px; padding: 10px 11px 11px; }
+  .todos-view .todo-headline { font-size: 13px; line-height: 1.62; }
+  .todos-view .todo-q-text { font-size: 13px; line-height: 1.65; }
+  .todos-view .todo-summary { font-size: 12.5px; }
+  .todos-view .todo-error { font-size: 12.5px; }
+  /* Let long deliverable labels wrap instead of being cut with an ellipsis. */
+  .todos-view .todo-deliv-chip {
+    max-width: 100%;
+    padding: 3px 8px;
+    line-height: 1.45;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  /* Full-width primary CTA at the bottom of each card (≥42px tall). */
+  .todos-view .todo-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .todos-view .todo-foot-note { font-size: 11px; line-height: 1.5; align-items: flex-start; }
+  .todos-view .todo-foot-note svg { flex: none; margin-top: 2px; }
+  .todos-view .todo-foot .btn {
+    width: 100%;
+    min-height: 42px;
+    justify-content: center;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+}
+
+/* ==========================================================================
+   ≤380px · small phones (360 / 320): shave the last few pixels
+   ========================================================================== */
+@media (max-width: 380px) {
+  .tasks-view .tasks-toolbar,
+  .archived-view .archived-toolbar { padding: 9px 10px 7px; }
+
+  .tasks-view .tasks-toolbar .filter-row .filter-pill,
+  .tasks-view .tasks-toolbar .tasks-groupby-row .filter-pill,
+  .archived-view .archived-toolbar .filter-row .filter-pill,
+  .archived-view .archived-toolbar .archived-groupby-row .filter-pill { padding-left: 8px; padding-right: 8px; }
+
+  .tasks-view .artlib-viewswitch button,
+  .archived-view .artlib-viewswitch button { padding: 0 7px; }
+
+  .tasks-view .task-row,
+  .archived-view .task-row { padding: 11px 8px; }
+  .tasks-view .task-group-head,
+  .archived-view .task-group-head { padding: 9px 8px; }
+
+  .todos-view .todo-item { padding: 11px; }
+  .todos-view .todo-title-btn { font-size: 16px; }
+}
+
+/* --------------------------------------------------------------------------
+   Lead follow-up after independent review (2026-12-23)
+   - Filter rows now wrap on phones instead of clipping a half pill at the right
+     edge (all statuses/workflows stay discoverable without a hidden swipe hint).
+   - The tiny progress dots have no legend and cannot be hovered on touch; hide
+     them on phones so task titles get the full width (chevron still opens row).
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .tasks-view .tasks-toolbar .filter-row,
+  .archived-view .archived-toolbar .filter-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    overflow-y: visible;
+    row-gap: 5px;
+    column-gap: 5px;
+  }
+  .tasks-view .tasks-toolbar .filter-row > .tasks-wf-filter-label,
+  .archived-view .archived-toolbar .filter-row > .archived-filter-label {
+    position: static;
+    box-shadow: none;
+    background: transparent;
+    padding-right: 3px;
+  }
+  .tasks-view .task-row-right .task-rail-mini,
+  .archived-view .task-row-right .task-rail-mini { display: none; }
+}
+
+/* ==========================================================================
+   Round-2 · ≤640 task list compact filter UX (M17)
+   The three filter rows (任务状态 / 工作流类型 / 项目) no longer take 270–310px
+   above the first task card: they collapse behind a "筛选 N" toggle (aria-expanded)
+   with an active-filter summary row. Desktop (>640) is untouched — see the
+   `.tasks-filter-compact { display:none }` / `.tasks-filter-panel { display:contents }`
+   defaults in task-detail-ux.css; only this block turns the panel into an accordion.
+   ========================================================================== */
+@media (max-width: 640px) {
+  /* Toggle + summary wrapper. Hidden on desktop so the three rows stay direct
+     layout children and the toolbar looks exactly as before. */
+  .tasks-view .tasks-filter-compact { display: block; margin-bottom: 6px; }
+
+  .tasks-view .tasks-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 4px 10px 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--paper);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color var(--dur-2), background var(--dur-2), color var(--dur-2);
+  }
+  .tasks-view .tasks-filter-toggle:hover { border-color: #c7d2fe; }
+  .tasks-view .tasks-filter-toggle[aria-expanded="true"] {
+    background: var(--accent-soft);
+    border-color: #c7d2fe;
+    color: var(--accent-dark);
+  }
+  .tasks-view .tasks-filter-toggle-label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .tasks-view .tasks-filter-toggle-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: var(--r-pill);
+    background: var(--paper-2);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .tasks-view .tasks-filter-toggle-count.is-active { background: var(--accent); color: #fff; }
+  .tasks-view .tasks-filter-toggle-chev { flex: none; color: var(--muted); }
+  .tasks-view .tasks-filter-toggle[aria-expanded="true"] .tasks-filter-toggle-chev { color: var(--accent-dark); }
+
+  /* Active-filter summary: removable chips + 清空. Shown whenever any of the three
+     collapsed rows is narrowing the list (also while the panel is open). */
+  .tasks-view .tasks-active-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 6px;
+    min-width: 0;
+  }
+  .tasks-view .tasks-active-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 4px;
+    min-width: 0;
+  }
+  .tasks-view .tasks-active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    max-width: 100%;
+    padding: 3px 7px 3px 9px;
+    border: 1px solid #c7d2fe;
+    border-radius: var(--r-pill);
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tasks-view .tasks-active-chip > svg { flex: none; opacity: .68; }
+  .tasks-view .tasks-active-chip:hover > svg { opacity: 1; }
+  .tasks-view .tasks-active-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tasks-view .tasks-active-sep { color: var(--muted-2); font-size: 12px; font-weight: 700; line-height: 1; }
+  .tasks-view .tasks-active-clear {
+    flex: none;
+    min-height: 32px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--accent-dark);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tasks-view .tasks-active-clear:hover { text-decoration: underline; }
+
+  /* Accordion: collapsed by default, all rows with wrapping when open. */
+  .tasks-view .tasks-filter-panel { display: none; }
+  .tasks-view .tasks-filter-panel.is-open { display: block; margin-top: 6px; }
+  .tasks-view .tasks-filter-panel .filter-row:last-child { margin-bottom: 0; }
+  /* Slightly taller text/pills while the rows are open — they are the main target here. */
+  .tasks-view .tasks-filter-panel .filter-row .filter-pill { min-height: 32px; padding: 5px 10px; font-size: 12.5px; }
+  .tasks-view .tasks-filter-panel .filter-row > .tasks-wf-filter-label { min-height: 32px; }
+}
+
+/* Touch tablets (641–860, e.g. 768): the three role dots only exposed their
+   meaning via hover title, so hide them on coarse pointers just like phones.
+   Desktop with a mouse keeps them. */
+@media (hover: none) and (pointer: coarse) {
+  .tasks-view .task-row-right .task-rail-mini,
+  .archived-view .task-row-right .task-rail-mini { display: none; }
+}

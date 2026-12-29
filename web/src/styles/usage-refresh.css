@@ -1,0 +1,368 @@
+/* ==========================================================================
+   用量页刷新 — scoped overrides for .usage-view.
+   All selectors are scoped under .usage-view so they win over base/theme
+   regardless of stylesheet order. Imported from pages/usage.jsx.
+   ========================================================================== */
+
+.usage-view { max-width: 1320px; }
+
+/* ---------- page head ---------- */
+.view.usage-view .page-head { align-items: flex-end; margin-bottom: 16px; }
+.usage-view .page-head h1 {
+  font-family: var(--sans);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.15;
+  margin: 0 0 5px;
+}
+.usage-view .page-desc { margin: 0; max-width: 560px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+
+/* ---------- filters: one compact inline bar + one meta line ---------- */
+.usage-view .usage-filter-panel { padding: 12px 14px 9px; margin-bottom: 14px; }
+.usage-view .usage-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.usage-view .uf-field {
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  transition: border-color var(--dur-2), box-shadow var(--dur-2), background var(--dur-2);
+}
+.usage-view .uf-field:focus-within { border-color: #a5b4fc; background: #fff; box-shadow: var(--ring-soft); }
+.usage-view .uf-field > span { font-size: 11.5px; line-height: 1; color: var(--muted); letter-spacing: 0; white-space: nowrap; }
+.usage-view .uf-field input {
+  height: 30px;
+  width: auto;
+  max-width: 132px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--ink);
+  outline: none;
+  cursor: pointer;
+}
+.usage-view .uf-field input { cursor: text; }
+.usage-view .uf-field input[type="date"] { width: 116px; max-width: none; padding: 0 2px; }
+.usage-view .uf-field input:focus { outline: none; border-color: transparent; box-shadow: none; }
+.usage-view .uf-field.uf-wide { flex: 1 1 240px; min-width: 200px; max-width: 420px; }
+.usage-view .uf-actions { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.usage-view .uf-actions .btn { height: 34px; padding: 0 10px; border-radius: var(--r-input); }
+.usage-view .uf-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.usage-view .uf-meta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; font-variant-numeric: tabular-nums; }
+.usage-view .uf-meta b { color: var(--ink-2); font-weight: 600; }
+.usage-view .uf-meta-range { color: var(--ink-2); font-weight: 500; }
+.usage-view .uf-meta-dot { color: #cbd5e1; }
+
+/* ---------- KPI cards ---------- */
+.usage-view .usage-total-grid { grid-template-columns: 1.55fr repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.usage-view .usage-total-card {
+  min-width: 0;
+  position: relative;
+  gap: 2px;
+  padding: 12px 14px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+.usage-view .usage-total-card.is-hero { background: linear-gradient(150deg, #eef2ff 0%, #fff 72%); border-color: #c7d2fe; }
+.usage-view .usage-total-card.is-cost { background: linear-gradient(150deg, #f8fafc 0%, #fff 72%); }
+.usage-view .utc-ico {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border-radius: var(--r-sm);
+  background: var(--paper-2);
+  color: var(--muted);
+}
+.usage-view .utc-ico.is-blue { background: var(--blue-soft); color: var(--blue); }
+.usage-view .utc-ico.is-green { background: var(--green-soft); color: var(--green); }
+.usage-view .utc-ico.is-amber { background: var(--amber-soft); color: var(--amber); }
+.usage-view .utc-ico.is-violet { background: var(--violet-soft); color: var(--violet); }
+.usage-view .usage-total-card.is-hero .utc-ico { background: #e0e7ff; color: var(--accent-dark); }
+.usage-view .usage-total-card em {
+  padding-right: 30px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.usage-view .usage-total-card b {
+  font-family: var(--sans);
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.usage-view .usage-total-card.is-hero b { font-size: 29px; }
+.usage-view .utc-sub {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.usage-view .usage-total-card.is-hero .utc-sub { white-space: normal; overflow: visible; }
+
+/* ---------- panels ---------- */
+.usage-view .usage-chart-panel,
+.usage-view .usage-task-panel { padding: 15px 16px 13px; border-radius: var(--radius); }
+.usage-view .usage-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; align-items: start; }
+.usage-view .usage-panel-head { align-items: baseline; gap: 8px; margin-bottom: 12px; }
+.usage-view .usage-panel-head h2 {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.usage-view .usage-panel-head .sub { margin: 0; font-size: 11.5px; color: var(--muted); }
+
+/* ---------- by-date bars ---------- */
+.usage-view .usage-day-bars { gap: 9px; }
+.usage-view .usage-day-row { grid-template-columns: 44px minmax(40px, 1fr) 60px 42px; gap: 8px; }
+.usage-view .usage-day-label { color: var(--muted); font-size: 11px; }
+.usage-view .usage-day-val { color: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.usage-view .usage-day-runs { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.usage-view .usage-bar-track { height: 8px; border-radius: var(--r-xs); background: #eef1f7; }
+.usage-view .usage-bar-fill { border-radius: var(--r-xs); }
+.usage-view .usage-bar-fill.is-accent { background: linear-gradient(90deg, #818cf8, #4f46e5); }
+.usage-view .usage-bar-fill.is-builder { background: #3b82f6; }
+.usage-view .usage-bar-fill.is-reviewer { background: #d97706; }
+.usage-view .usage-bar-fill.is-tester { background: #0d9488; }
+.usage-view .usage-bar-fill.is-exec { background: #8b5cf6; }
+.usage-view .usage-bar-fill.is-requester { background: #64748b; }
+
+/* ---------- breakdown lists ---------- */
+.usage-view .usage-dim-list { gap: 12px; }
+.usage-view .usage-dim-row { gap: 5px; min-width: 0; }
+.usage-view .usage-dim-row .usage-bar-track { height: 6px; }
+.usage-view .usage-dim-top { gap: 6px; flex-wrap: wrap; row-gap: 2px; font-size: 12px; }
+.usage-view .usage-dim-top b { font-size: 12px; font-weight: 600; color: var(--ink); }
+.usage-view .usage-dim-runs { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.usage-view .usage-dim-total { font-size: 12px; font-weight: 600; color: var(--ink); }
+.usage-view .usage-dim-share { min-width: 38px; font-size: 11px; color: var(--muted); }
+.usage-view .usage-dim-sub { font-size: 11px; line-height: 1.55; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.usage-view .role-dot.is-builder { background: #3b82f6; }
+.usage-view .role-dot.is-reviewer { background: #d97706; }
+.usage-view .role-dot.is-tester { background: #0d9488; }
+.usage-view .usage-empty {
+  justify-content: center;
+  padding: 18px 10px;
+  margin: 0;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+/* ---------- tables ---------- */
+.usage-view .usage-table-wrap { border: 1px solid var(--line); border-radius: var(--r-12); background: var(--paper); }
+.usage-view .usage-table { font-size: 12px; }
+.usage-view .usage-table th {
+  padding: 8px 10px;
+  background: var(--paper-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.usage-view .usage-table td { padding: 8px 10px; border-bottom: 1px solid var(--line-2); color: var(--ink); }
+.usage-view .usage-table tbody tr:hover { background: #f8faff; }
+.usage-view .usage-table td b { font-weight: 600; }
+.usage-view .usage-task-link { max-width: 300px; gap: 1px; }
+.usage-view .usage-task-link b { color: var(--accent-dark); font-size: 11px; }
+.usage-view .usage-task-link span { color: var(--ink); font-size: 12px; max-width: 290px; }
+.usage-view .usage-task-link:hover span { color: var(--accent-dark); text-decoration: underline; }
+
+/* ---------- pricing: collapsed details, expanded editor ---------- */
+.usage-view .usage-task-panel.pricing-panel { padding: 0; margin-top: 12px; overflow: hidden; }
+.usage-view .pricing-details { display: block; }
+.usage-view .pricing-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  padding: 12px 16px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--dur-2);
+}
+.usage-view .pricing-summary::-webkit-details-marker { display: none; }
+.usage-view .pricing-summary::marker { content: ''; }
+.usage-view .pricing-summary:hover { background: #fbfcff; }
+.usage-view .pricing-summary:focus-visible { outline: 2px solid #818cf8; outline-offset: -2px; border-radius: var(--r-md); }
+.usage-view .pricing-summary h2 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink);
+  transition: color var(--dur-2);
+}
+.usage-view .pricing-summary:hover h2 { color: var(--accent-dark); }
+.usage-view .pricing-sum-hint { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.usage-view .pricing-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.usage-view .pricing-toggle svg { transition: transform var(--dur-2) ease; }
+.usage-view .pricing-details[open] .pricing-toggle svg { transform: rotate(180deg); }
+.usage-view .pricing-details:not([open]) .pricing-toggle-close { display: none; }
+.usage-view .pricing-details[open] .pricing-toggle-open { display: none; }
+.usage-view .pricing-summary:hover .pricing-toggle { color: var(--accent-dark); }
+.usage-view .pricing-details[open] .pricing-summary { padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.usage-view .pricing-body { padding: 11px 16px 13px; }
+.usage-view .pricing-actions { gap: 7px; margin-bottom: 10px; }
+.usage-view .pricing-actions .btn { height: 32px; }
+.usage-view .pricing-msg { margin-left: 2px; font-size: 11.5px; color: var(--green); overflow-wrap: anywhere; }
+.usage-view .pricing-table { min-width: 780px; }
+.usage-view .price-input {
+  width: 78px;
+  height: 29px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  text-align: right;
+}
+.usage-view .price-input:hover { border-color: #cbd5e1; }
+.usage-view .price-input:focus {
+  outline: none;
+  border-color: #a5b4fc;
+  background: #fff;
+  box-shadow: var(--ring-soft);
+}
+.usage-view .pricing-src { font-size: 11px; padding: 1px 7px; border-radius: var(--r-pill); background: #f1f5f9; color: var(--muted); white-space: nowrap; }
+.usage-view .pricing-src.is-auto { background: var(--green-soft); color: var(--green); }
+.usage-view .pricing-src.is-manual { background: var(--accent-soft); color: var(--accent-dark); }
+.usage-view .pricing-foot {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width: 1280px) {
+  .usage-view .usage-total-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 960px) {
+  .usage-view .usage-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .usage-view .usage-total-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .usage-view .usage-total-card.is-hero,
+  .usage-view .usage-total-card.is-cost { grid-column: span 2; }
+}
+@media (max-width: 520px) {
+  .usage-view .page-head h1 { font-size: 28px; }
+  .usage-view .usage-filter-panel { padding: 10px 10px 8px; }
+  .usage-view .usage-filters { gap: 7px; }
+  .usage-view .uf-field { flex: 1 1 100%; height: 38px; }
+  .usage-view .uf-field > span { min-width: 62px; }
+  .usage-view .uf-field input { flex: 1; width: 100%; max-width: none; height: 32px; }
+  .usage-view .uf-field.uf-wide { flex: 1 1 100%; min-width: 0; max-width: none; }
+  .usage-view .uf-actions { width: 100%; margin-left: 0; justify-content: flex-end; }
+  .usage-view .usage-chart-panel,
+  .usage-view .usage-task-panel { padding: 12px 12px 11px; }
+  .usage-view .usage-total-card { padding: 11px 11px 10px; }
+  .usage-view .usage-total-card b { font-size: 22px; }
+  .usage-view .usage-total-card.is-hero b { font-size: 28px; }
+  .usage-view .utc-ico { top: 9px; right: 9px; width: 24px; height: 24px; }
+  .usage-view .usage-total-card em { padding-right: 26px; }
+  .usage-view .usage-day-row { grid-template-columns: 40px minmax(30px, 1fr) 54px 38px; gap: 6px; }
+  .usage-view .pricing-summary { padding: 11px 12px; }
+  .usage-view .pricing-sum-hint { display: none; }
+  .usage-view .pricing-body { padding: 10px 12px 12px; }
+  .usage-view .pricing-actions .btn { flex: 0 1 auto; }
+}
+
+/* Two independent columns (masonry-like): each panel keeps its natural height, so a
+   short "按日期" card no longer stretches or leaves giant blank holes under it. */
+.usage-view .usage-masonry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; margin-bottom: 12px; }
+.usage-view .usage-masonry-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.usage-view .usage-masonry-col .usage-chart-panel { margin-bottom: 0; }
+@media (max-width: 960px) { .usage-view .usage-masonry { grid-template-columns: minmax(0, 1fr); } }
+
+/* ==========================================================================
+   Round 3 · 按任务明细分页（usage-task-pager）
+   复用 theme.css 的全局 .artlib-pager / .artlib-pager-meta / .artlib-pager-done /
+   .artlib-more-btn；这里只补充分页条在用量面板内与移动端的间距。
+   ========================================================================== */
+.usage-view .usage-task-pager { margin: 12px 0 0; padding: 9px 12px; }
+.usage-view .usage-task-pager .artlib-pager-meta { font-size: 12px; }
+@media (max-width: 760px) {
+  .usage-view .usage-task-pager { margin-top: 8px; padding: 6px 12px; }
+  .usage-view .usage-task-pager .artlib-more-btn { min-height: 44px; }
+}
+
+/* ≤760 任务卡片仍保持 data-label 堆叠卡片结构，只收紧卡片内边距 / 行距；
+   字号保持 ≥11px（label 11px / 值 12.5px / 标题 13px，与既有移动端卡片一致），
+   使首屏 10 条（含分页条）在 390 / 360 视口下落在目标高度内。 */
+@media (max-width: 760px) {
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table tbody { gap: 3px; }
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table tbody tr {
+    padding: 5px 10px;
+    gap: 2px 8px;
+    border-radius: var(--r-md);
+  }
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table td,
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table td.num {
+    gap: 0;
+    font-size: 12.5px;
+    line-height: 1.2;
+  }
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table td::before {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table td[data-label="任务"],
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table td[data-label="占比"] { padding-bottom: 5px; }
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table td[data-label="任务"] .usage-task-link b { font-size: 11.5px; line-height: 1.25; }
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table td[data-label="任务"] .usage-task-link span { font-size: 13px; line-height: 1.25; }
+  .usage-view .usage-task-panel:not(.pricing-panel) .usage-table td[data-label="占比"] { font-size: 13.5px; }
+}

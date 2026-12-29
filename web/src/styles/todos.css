@@ -1,0 +1,46 @@
+/* 待办：需要人参与的任务 + 具体要处理的内容 */
+.todos-view { max-width: 1100px; }
+.todo-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.todo-filter-row .filter-pill { padding: 5px 10px; }
+.todo-filter-count { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.todo-filter-count b { color: var(--ink); }
+
+.todo-list { display: flex; flex-direction: column; gap: 12px; }
+.todo-item { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: var(--r-lg); padding: 13px 16px 12px; box-shadow: var(--shadow-soft); }
+.todo-item.is-signoff { border-left-color: #6366f1; }
+.todo-item.is-failed { border-left-color: var(--red); }
+.todo-item-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.todo-kind { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--r-xs); font-size: 11.5px; font-weight: 700; line-height: 1.45; white-space: nowrap; }
+.todo-kind.is-input { color: #b45309; background: var(--amber-soft); border: 1px solid var(--amber-soft); }
+.todo-kind.is-signoff { color: #4338ca; background: #eef2ff; border: 1px solid #e0e7ff; }
+.todo-kind.is-failed { color: var(--red); background: var(--red-soft); border: 1px solid var(--red-line); }
+.todo-code { font-size: 11px; color: var(--muted); }
+.todo-updated { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.todo-title-btn { display: block; border: 0; background: transparent; padding: 0; margin: 7px 0 3px; text-align: left; font: inherit; font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--ink); cursor: pointer; }
+.todo-title-btn:hover { color: var(--accent); }
+.todo-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); }
+.todo-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.todo-hint { color: var(--muted-2); }
+.todo-ask { margin-top: 10px; padding: 9px 11px 10px; border-radius: var(--r-md); background: #f8faff; border: 1px solid #edf1ff; }
+.todo-ask-label { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.todo-headline { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.todo-question { padding: 8px 0 4px; border-top: 1px solid #e8edfa; }
+.todo-question:first-of-type { border-top: 0; padding-top: 2px; }
+.todo-q-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 3px; }
+.todo-q-kind { padding: 1px 7px; border-radius: var(--r-2xs); background: var(--amber-soft); color: #b45309; font-size: 11px; font-weight: 700; }
+.todo-q-stage { font-size: 11px; color: var(--muted); }
+.todo-q-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.65; color: var(--ink-2); max-height: 230px; overflow-y: auto; padding-right: 2px; }
+.todo-q-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 5px; font-size: 11px; color: var(--muted); }
+.todo-option { padding: 2px 7px; border-radius: var(--r-2xs); background: #fff; border: 1px solid var(--line); color: var(--ink-2); }
+.todo-summary { max-height: 170px; overflow-y: auto; font-size: 12px; line-height: 1.6; color: var(--ink-2); padding-right: 2px; }
+.todo-summary :where(p, h1, h2, h3, h4, ul, ol) { margin-top: 0; margin-bottom: 5px; }
+.todo-summary h1, .todo-summary h2, .todo-summary h3, .todo-summary h4 { font-size: 12.5px; }
+.todo-deliv-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.todo-deliv-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 7px; border-radius: var(--r-2xs); background: #fff; border: 1px solid var(--line); font-size: 11px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-error { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; color: var(--red); max-height: 170px; overflow-y: auto; }
+.todo-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 9px; }
+.todo-foot-note { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted-2); }
+@media (max-width: 760px) {
+  .todo-updated { margin-left: 0; }
+  .todo-title-btn { font-size: 15px; }
+}

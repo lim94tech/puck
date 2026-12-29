@@ -1,0 +1,58 @@
+/* ==========================================================================
+   Round-2 project E2E field overrides (owner: mobile-forms).
+   Loaded last in pages.css — after base/theme/selects and after projects.css —
+   and before surfaces.css + mobile-*.css, so phone rules still win.
+
+   After the page-CSS import reorder, projects.css's older E2E rules (inputs
+   12px, datasource inputs 11px, deploy-gate 12px, repo search 12px) finally
+   win over base.css's 13px `.field` controls, while the basic tab stayed at
+   13px. These overrides bring the whole desktop project editor back onto one
+   scale: 13px controls / 12px labels / 36px single-line rows. Phone (≤640px)
+   keeps its 15px scale from mobile-projects.css.
+   ========================================================================== */
+
+@media (min-width: 641px) {
+  /* SelectMenu triggers are buttons, so the input rules never touch them.
+     selects.css sets the E2E trigger to 12px and `.field
+     .sm-trigger` to min-height 38px; normalize every select trigger in the
+     project editor (basic tab's 默认工作流 + E2E datasource pickers) to the
+     same 13px/36px as the inputs next to it. */
+  .project-editor .field .sm-trigger {
+    font-size: 13px;
+    line-height: 1.4;
+    min-height: 36px;
+    padding: 8px 10px;
+    border-radius: var(--r-input);
+  }
+
+  /* One single-line control height across the editor: inputs and SelectMenu
+     triggers both render 36px tall. */
+  .project-e2e-block .field input:not([type="checkbox"]):not([type="radio"]),
+  .project-editor .field .sm-trigger {
+    min-height: 36px;
+  }
+  .project-e2e-block .field input:not([type="checkbox"]):not([type="radio"]) {
+    padding: 9px 11px;
+  }
+
+  /* Labels in E2E blocks / limits / datasource cards: 12px like the basic tab
+     (limits & datasource labels previously fell to 11px). */
+  .project-e2e-block .field > label { font-size: 12px; }
+
+  /* Multi-value textareas: at least two rows (63px at 13px/1.65) even when
+     empty. `field-sizing: content` (Chrome/Safari) grows the box to fit
+     existing multi-line values; other browsers keep rows=2 + resize/scroll. */
+  .project-e2e-block textarea.project-multivalue { min-height: 63px; }
+
+  /* The 直接配置 / 指定 MCP segmented toggle sat at 11px next to 12–13px text. */
+  .project-e2e-block .project-source-mode button { font-size: 12px; padding: 5px 10px; }
+}
+
+@media (min-width: 961px) {
+  /* Above 980px the two datasource cards sit side by side (~300px each), so a
+     half-width column is too narrow for lists of K8s resource names (mono 13px
+     + long label). Stack the K8s multi-value row to the full card width. */
+  .project-e2e-block .project-datasource-card .field-row.two.project-multivalue-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

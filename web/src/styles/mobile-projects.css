@@ -1,0 +1,433 @@
+/* ==========================================================================
+   Mobile adaptation · 项目列表 / 项目详情 / 产物库
+   Scope: #/projects, #/projects/:id, #/artifacts, plus the 新建/编辑项目 modal
+   and the artifact preview / share overlays they own.
+   Breakpoints: ≤960px tablet, ≤640px phone (390/360). Desktop (>960) untouched:
+   every rule below lives inside a max-width media query.
+
+   Loaded last from main.jsx, after base/theme/projects/mobile-shell, so rules
+   here win ties against the desktop pages CSS and the shared mobile shell.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Tablet & shared (≤960px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+  /* Project cards: the old `grid-template-columns: 1fr` track inherited the
+     card's auto min-content width (388px), which made the whole layout
+     viewport widen to 405px on a 360/390 phone. A zero-min track plus
+     shrinkable cards lets the grid fit the phone again. 641–960 keeps a
+     2-up card grid like desktop. */
+  .projects-view .projects-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  }
+  .projects-view .project-card { min-width: 0; }
+  .project-card-head,
+  .project-card-title { min-width: 0; }
+  .project-card-title > div { min-width: 0; }
+  .project-card-title h2 { overflow-wrap: anywhere; }
+  .project-meta-row { min-width: 0; }
+  .project-meta-row span { overflow-wrap: anywhere; }
+  .project-card-foot { min-width: 0; }
+  .project-card-foot > * { min-width: 0; }
+
+  .project-detail-view .project-detail-head-main > div { min-width: 0; }
+  .project-detail-view .project-detail-title-row h1 { overflow-wrap: anywhere; }
+  .project-detail-view .project-detail-desc { overflow-wrap: anywhere; }
+  .project-detail-view .project-detail-meta span { min-width: 0; }
+}
+
+/* --------------------------------------------------------------------------
+   2. Phone (≤640px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  /* ====================== 项目列表 · page head & stats ====================== */
+  .projects-view .page-head { margin-bottom: 12px; gap: 9px; }
+  .projects-view .page-head h1 { margin: 4px 0 5px; }
+  .projects-view .page-desc { font-size: 12px; line-height: 1.62; }
+  .projects-view .page-head-actions > .btn { width: 100%; }
+
+  .projects-view .project-stats { gap: 8px; margin-bottom: 12px; }
+  .projects-view .project-stat { min-width: 0; padding: 10px 10px 10px 11px; gap: 8px; border-radius: var(--r-12); }
+  .projects-view .project-stat > div { min-width: 0; }
+  .projects-view .project-stat-icon { width: 30px; height: 30px; border-radius: var(--r-input); }
+  .projects-view .project-stat-icon svg { width: 15px; height: 15px; }
+  .projects-view .project-stat b { font-size: 19px; }
+  .projects-view .project-stat div > span { margin-top: 1px; font-size: 11px; line-height: 1.35; }
+
+  /* ====================== 项目列表 · toolbar ====================== */
+  .projects-view .projects-toolbar { padding: 10px 10px 8px; margin-bottom: 12px; border-radius: var(--r-12); }
+  .projects-view .projects-toolbar .artlib-bar-row { gap: 8px; }
+  .projects-view .projects-toolbar .artlib-search { flex: 1 1 100%; min-width: 0; height: 40px; }
+  /* The switch now gets its own row, so labels are readable again on a phone. */
+  .projects-view .projects-toolbar .artlib-viewswitch { margin-left: 0; }
+  .projects-view .projects-toolbar .artlib-viewswitch button { padding: 0 10px; font-size: 12px; }
+  .projects-view .projects-toolbar .artlib-viewswitch button span { display: inline; }
+  .projects-view .projects-filter-pills { gap: 5px; margin-bottom: 6px; }
+  .projects-view .projects-filter-pills .filter-pill { font-size: 12px; padding: 6px 10px; gap: 4px; }
+  .projects-view .projects-filter-pills .filter-pill span { font-size: 11px; }
+  .projects-view .projects-count { font-size: 11.5px; }
+  .projects-view .projects-empty-filter { padding: 16px 10px; font-size: 12.5px; line-height: 1.7; }
+  .projects-view .artlib-search-x,
+  .project-detail-view .artlib-search-x,
+  .artlib-view .artlib-search-x { min-width: 30px; min-height: 30px; margin-right: -4px; padding: 0; }
+
+  /* ====================== 项目列表 · card view ====================== */
+  .projects-view .projects-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .projects-view .project-card { min-height: 0; padding: 14px 13px 10px; border-radius: var(--r-lg); }
+  .projects-view .project-card-head { gap: 8px; }
+  .projects-view .project-card-title { gap: 9px; }
+  .projects-view .project-card-title h2 { font-size: 17px; line-height: 1.3; }
+  .projects-view .project-desc { margin: 9px 0 8px; min-height: 0; font-size: 12.5px; line-height: 1.6; -webkit-line-clamp: 3; }
+  .projects-view .project-meta-row { gap: 5px 10px; margin-bottom: 8px; font-size: 11.5px; }
+  .projects-view .project-repos { gap: 5px; }
+  .projects-view .project-repo-chip { padding: 3px 6px; font-size: 11px; }
+  .projects-view .project-card-foot { margin-top: 10px; padding-top: 9px; }
+  .projects-view .project-updated { font-size: 11px; }
+  .projects-view .project-open-hint { font-size: 11.5px; }
+
+  /* ====================== 项目列表 · list view ====================== */
+  .projects-view .projects-list { gap: 6px; }
+  .projects-view .project-list-row { padding: 11px 11px; gap: 9px; border-radius: var(--r-12); }
+  .projects-view .project-list-row .project-icon { width: 32px; height: 32px; border-radius: var(--r-input); }
+  .projects-view .project-list-title { gap: 5px 6px; }
+  .projects-view .project-list-title b { font-size: 14px; overflow-wrap: anywhere; }
+  .projects-view .project-list-title .project-mode-badge { padding: 3px 7px; font-size: 11px; }
+  .projects-view .project-list-desc {
+    margin-top: 4px; font-size: 12px; line-height: 1.5; white-space: normal;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .projects-view .project-list-meta { gap: 4px 8px; margin-top: 6px; }
+  .projects-view .project-list-repos { max-width: none; }
+  .projects-view .project-list-open { font-size: 11.5px; }
+
+  /* ====================== 项目列表 · board view ====================== */
+  /* 2 columns at 170px each truncated names letter-by-letter at 390; stack them. */
+  .projects-view .projects-board { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .projects-view .project-board-col { padding: 8px 8px 7px; border-radius: var(--r-12); }
+  .projects-view .project-board-head { gap: 6px; padding: 2px 4px 8px; font-size: 13px; }
+  .projects-view .project-board-head .project-mode-badge { padding: 3px 7px; font-size: 11px; }
+  .projects-view .project-board-col .project-card { margin-bottom: 8px; }
+  .projects-view .project-board-col .project-card:last-child { margin-bottom: 0; }
+
+  /* ====================== 项目详情 · head ====================== */
+  .project-detail-view .project-detail-head { margin: 2px 0 12px; gap: 8px; }
+  .project-detail-view .project-detail-head-main { gap: 10px; }
+  .project-detail-view .project-detail-head-main .project-icon { width: 40px; height: 40px; border-radius: var(--r-12); }
+  .project-detail-view .project-detail-title-row { gap: 5px 7px; }
+  .project-detail-view .project-detail-title-row h1 { font-size: 26px; line-height: 1.2; }
+  .project-detail-view .project-detail-title-row .project-mode-badge { padding: 3px 8px; font-size: 11.5px; }
+  .project-detail-view .project-detail-title-row .project-slug { font-size: 11.5px; }
+  .project-detail-view .project-detail-desc { margin: 5px 0 7px; font-size: 13.5px; line-height: 1.62; }
+  .project-detail-view .project-detail-meta { gap: 6px 12px; font-size: 12.5px; }
+  .project-detail-view .project-detail-head-actions { width: 100%; }
+  .project-detail-view .project-detail-head-actions .project-del { min-height: 36px; padding: 0 10px; font-size: 12px; }
+
+  .project-detail-view .project-detail-grid { gap: 12px; }
+  /* The save footer is sticky at the card bottom (see .modal-actions below),
+     so the editor card itself has no bottom padding. */
+  .project-detail-view .project-detail-editor { padding: 14px 12px 0; border-radius: var(--r-lg); }
+  .project-detail-view .project-detail-tasks { padding: 14px 12px; border-radius: var(--r-lg); }
+  .project-detail-view .project-section-head { margin-bottom: 12px; }
+  .project-detail-view .project-section-head h2 { font-size: 16px; }
+  .project-detail-view .project-section-head p { font-size: 12.5px; line-height: 1.6; }
+
+  /* ====================== 项目编辑器（详情 + 新建/编辑弹窗） ====================== */
+  /* One vertical rhythm for every block in the editor. Before this, top-level
+     .field / .field-row had no bottom margin at all, so each label sat
+     directly on top of the previous input. */
+  .project-editor { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .project-editor > .project-form-tabs,
+  .project-editor > .project-firstrun-note,
+  .project-editor > .project-config-intro,
+  .project-editor > .project-e2e-block { margin-bottom: 0; }
+  .project-editor .project-form-tabs { gap: 5px; padding: 4px; margin-bottom: 0; border-radius: var(--r-12); }
+  .project-editor .project-form-tab { gap: 6px; min-height: 42px; padding: 9px 8px; font-size: 13.5px; line-height: 1.3; border-radius: var(--r-input); }
+  .project-editor .project-form-tab svg { flex: none; }
+
+  /* Phone forms read better in one column: aliases / workflow / E2E limits
+     get the full width instead of ~145px per half, where 15px values were
+     clipped and long labels wrapped to three lines. */
+  .project-editor .field-row { gap: 14px 12px; }
+  .project-editor .field-row.two { grid-template-columns: minmax(0, 1fr); }
+  .project-editor .field { gap: 7px; }
+  .project-editor .field > label,
+  .project-e2e-block .field > label { font-size: 13px; font-weight: 500; line-height: 1.5; }
+  .project-editor .field > label .optional,
+  .project-e2e-block .field > label .optional { font-size: 12px; }
+  .project-editor .field-hint { font-size: 12.5px; line-height: 1.6; }
+  .project-editor .field > input,
+  .project-editor .field > textarea { min-height: 42px; }
+  /* The basic-tab description is rows=2; at 15px its 3 real lines were
+     clipped. 88px fits three lines plus padding. */
+  .project-editor .field > textarea { min-height: 88px; }
+
+  .project-firstrun-note,
+  .project-config-intro { gap: 9px; margin-bottom: 0; padding: 11px 12px; border-radius: var(--r-12); font-size: 13px; line-height: 1.65; }
+  .project-firstrun-note svg,
+  .project-config-intro svg { margin-top: 3px; }
+
+  .project-editor .project-mode-cards { gap: 8px; }
+  .project-editor .project-mode-card { gap: 9px; min-height: 48px; padding: 11px 12px; border-radius: var(--r-12); }
+  .project-editor .project-mode-radio { width: 19px; height: 19px; margin-top: 1px; }
+  .project-editor .project-mode-body b { font-size: 13.5px; line-height: 1.45; }
+  .project-editor .project-mode-body em { margin-top: 3px; font-size: 12.5px; line-height: 1.55; }
+  .project-editor .project-mode-cards.compact .project-mode-card { padding: 10px 11px; }
+  .project-editor .project-mode-cards.compact .project-mode-body em { font-size: 12px; }
+
+  /* Repo picker: give the repo name/description the full row on a phone and
+     move 「默认任务仓库」 under the text instead of squeezing both side by side.
+     Both labels are >=40px tall so they remain comfortable touch targets. */
+  .project-editor .project-repo-search { margin-bottom: 8px; }
+  .project-editor .project-repo-search svg { left: 12px; top: 13px; }
+  .project-editor .project-repo-search input { height: 42px; padding: 0 12px 0 34px; }
+  .project-editor .project-repo-picker { max-height: min(52vh, 360px); padding: 5px; border-radius: var(--r-12); }
+  .project-editor .project-repo-row {
+    flex-wrap: wrap; align-items: flex-start; justify-content: flex-start;
+    gap: 2px 10px; min-height: 0; padding: 10px 10px 8px; border-radius: var(--r-input);
+  }
+  .project-editor .project-repo-row + .project-repo-row { margin-top: 3px; }
+  .project-editor .project-repo-main { flex: 1 1 100%; gap: 9px; align-items: flex-start; min-height: 40px; }
+  .project-editor .project-repo-main input[type=checkbox] { width: 20px; height: 20px; margin-top: 0; }
+  .project-editor .project-repo-text b { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+  .project-editor .project-repo-text em {
+    max-width: none; margin-top: 3px; font-size: 12.5px; line-height: 1.5;
+    white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .project-editor .project-repo-default {
+    gap: 7px; min-height: 40px; margin-left: 29px; padding: 7px 0 2px; font-size: 13px;
+  }
+  .project-editor .project-repo-default input[type=checkbox] { width: 18px; height: 18px; margin-top: 0; }
+  .project-editor .project-repo-empty { padding: 14px 8px; font-size: 12.5px; line-height: 1.6; }
+
+  /* ====================== 项目详情 · E2E 配置 ====================== */
+  .project-e2e-block { margin-bottom: 0; padding: 13px 12px; border-radius: var(--r-12); }
+  .project-e2e-block h3 { flex-wrap: wrap; align-items: center; gap: 5px 7px; margin-bottom: 8px; font-size: 14px; line-height: 1.45; }
+  .project-e2e-block h3 > svg { flex: none; }
+  .project-e2e-block h3 .optional { flex: 1 1 100%; margin-top: 1px; font-size: 12px; line-height: 1.5; }
+  .project-e2e-hint { margin-bottom: 9px; font-size: 12.5px; line-height: 1.62; }
+  .project-e2e-block .field { margin-bottom: 11px; gap: 6px; }
+  .project-e2e-block .field:last-child { margin-bottom: 0; }
+  .project-e2e-block .field > label { font-size: 13px; }
+  .project-e2e-block .field input { min-height: 42px; }
+  .project-e2e-block .field-row { gap: 12px; }
+  /* Multi-value E2E fields (hosts / services / pages / actions / schemas /
+     namespaces / resources) are 2-row textareas now; the 88px min-height
+     gives them 3-4 comfortable lines on a phone and they auto-grow. */
+  .project-e2e-block textarea { min-height: 88px; }
+  .project-e2e-block textarea.project-guide { min-height: 124px; }
+  .project-e2e-block .project-json { font-size: 13px; line-height: 1.6; }
+  .project-inline { gap: 8px; }
+  .project-step-label { margin: 15px 0 7px; }
+  .project-step-label b { font-size: 13.5px; line-height: 1.45; }
+  .project-step-label span { margin-top: 3px; font-size: 12.5px; line-height: 1.62; }
+  .project-flow-mini { gap: 5px; margin-bottom: 11px; font-size: 12px; line-height: 1.45; }
+  .project-flow-mini span { padding: 5px 8px; }
+  .project-effect-row.is-big { gap: 8px; margin-bottom: 6px; }
+  .project-effect-chip { gap: 7px; min-height: 48px; padding: 9px 10px; border-radius: var(--r-md); }
+  .project-effect-chip input { width: 18px; height: 18px; min-width: 18px; margin-top: 1px; }
+  .project-effect-chip b { font-size: 13px; }
+  .project-effect-chip em { margin-top: 2px; font-size: 11.5px; line-height: 1.5; }
+  .project-datasource-grid { gap: 12px; margin-bottom: 10px; }
+  .project-datasource-card { padding: 12px; border-radius: var(--r-12); }
+  .project-datasource-card h4 { gap: 6px; margin-bottom: 4px; font-size: 13.5px; }
+  .project-datasource-card h4 .optional { font-size: 12px; }
+  .project-datasource-card > p { margin-bottom: 9px; font-size: 12.5px; line-height: 1.55; }
+  .project-datasource-card .field { margin-bottom: 11px; gap: 6px; }
+  .project-datasource-card .field:last-child { margin-bottom: 0; }
+  .project-datasource-card .field > label { font-size: 12.5px; line-height: 1.45; }
+  .project-datasource-card input { min-height: 42px; }
+  .project-datasource-card textarea { min-height: 104px; }
+  .project-source-mode { margin-bottom: 10px; padding: 3px; border-radius: var(--r-input); }
+  .project-source-mode button { min-height: 40px; padding: 0 14px; border-radius: var(--r-sm); font-size: 13px; }
+  .project-source-hint { margin-top: 4px; font-size: 12px; line-height: 1.55; }
+  .project-limits .field { margin-bottom: 12px; }
+  .project-limits .field:last-child { margin-bottom: 0; }
+  .project-limits .field > label { font-size: 12.5px; }
+  details.project-advanced { margin: 10px 0 2px; padding: 2px 11px 10px; border-radius: var(--r-md); }
+  details.project-advanced > summary { align-items: center; min-height: 40px; padding: 8px 0; font-size: 13px; line-height: 1.5; }
+  details.project-advanced > summary::before { margin-top: 0; }
+  details.project-advanced[open] > summary { margin-bottom: 6px; }
+  details.project-advanced .project-e2e-hint { margin-bottom: 8px; }
+
+  /* Save actions on the project detail page: a sticky full-width footer so
+     the primary action stays reachable at the bottom of the long E2E form. */
+  .project-detail-view .project-detail-editor .modal-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin: 0 -12px;
+    padding: 10px 12px calc(10px + var(--mobile-safe-bottom, 0px));
+    background: rgba(255, 255, 255, .97);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--r-lg) var(--r-lg);
+  }
+  .project-detail-view .project-detail-editor .modal-actions .modal-note { flex: none; font-size: 12px; }
+  .project-detail-view .project-detail-editor .modal-actions .modal-actions-right { flex: none; width: 100%; margin-left: 0; }
+  .project-detail-view .project-detail-editor .modal-actions .btn-primary { flex: 1 1 auto; min-height: 44px; justify-content: center; }
+  /* Inside the 新建/编辑项目 modal the same footer is a normal row at the end
+     of the scrolled body: keep its note + buttons tidy on narrow phones. */
+  .modal .project-editor .modal-actions { gap: 8px; }
+  .modal .project-editor .modal-actions .modal-note { flex: 1 1 100%; font-size: 12px; }
+  .modal .project-editor .modal-actions .modal-actions-right { flex: 1 1 100%; margin-left: 0; justify-content: flex-end; }
+
+  /* ====================== 项目详情 · 项目任务 ====================== */
+  .project-detail-view .project-task-count { font-size: 11px; }
+  .project-task-tools .artlib-search { margin-bottom: 8px; }
+  .project-task-filters { gap: 5px; }
+  .project-task-filters .filter-pill { gap: 4px; padding: 6px 10px; font-size: 12px; }
+  .project-task-filters .filter-pill span { font-size: 11px; }
+  .project-task-clear { min-height: 32px; padding: 4px 4px; font-size: 11.5px; }
+  .project-task-list { margin-top: 8px; }
+  .project-task-list .task-row { gap: 8px; margin-bottom: 6px; padding: 10px 9px; border-radius: var(--r-12); }
+  .project-task-list .task-title {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; white-space: normal; line-height: 1.45; font-size: 13px; overflow-wrap: anywhere;
+  }
+  .project-task-list .task-meta { gap: 4px 8px; font-size: 11px; }
+  .project-task-list .task-row-right { gap: 5px; }
+  .project-task-empty { padding: 22px 10px; }
+  .project-task-empty p { font-size: 13px; }
+  .project-task-empty span { font-size: 11px; line-height: 1.6; }
+
+  /* ====================== 产物库 · page head & stats ====================== */
+  .artlib-view .page-head { gap: 6px; margin-bottom: 12px; }
+  .artlib-view .page-head h1 { margin: 4px 0 0; font-size: 26px; }
+
+  /* 3 stacked tiles used to eat ~340px before the list. Keep all three
+     categories visible in ~145px: 全部产物 stays a full-width summary row
+     (count right, coverage hint underneath), the other two share a row. */
+  .artlib-view .artlib-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .artlib-view .artlib-stat { gap: 0; padding: 10px 11px; border-radius: var(--r-12); }
+  .artlib-view .artlib-stat:hover { transform: none; }
+  .artlib-view .artlib-stat-top { gap: 6px; }
+  .artlib-view .artlib-stat-ico { width: 26px; height: 26px; border-radius: var(--r-sm); }
+  .artlib-view .artlib-stat-ico svg { width: 15px; height: 15px; }
+  .artlib-view .artlib-stat-name { font-size: 11.5px; white-space: nowrap; }
+  .artlib-view .artlib-stat-check { width: 18px; height: 18px; flex: none; }
+  .artlib-view .artlib-stat-check svg { width: 11px; height: 11px; }
+  .artlib-view .artlib-stat-num { margin-top: 2px; font-size: 24px; letter-spacing: -.03em; }
+  .artlib-view .artlib-stat-num em { margin-left: 3px; font-size: 11px; }
+
+  .artlib-view .artlib-stat-all {
+    grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; column-gap: 10px; row-gap: 2px; padding: 10px 12px;
+  }
+  .artlib-view .artlib-stat-all .artlib-stat-top { grid-row: 1; grid-column: 1; width: auto; }
+  .artlib-view .artlib-stat-all .artlib-stat-num { grid-row: 1; grid-column: 2; justify-self: end; margin-top: 0; }
+  .artlib-view .artlib-stat-all .artlib-stat-hint { grid-row: 2; grid-column: 1 / -1; font-size: 11.5px; }
+
+  /* ====================== 产物库 · toolbar ====================== */
+  .artlib-view .artlib-bar { margin-bottom: 12px; padding: 12px 12px 10px; border-radius: var(--r-12); }
+  .artlib-view .artlib-bar-row { gap: 8px; }
+  .artlib-view .artlib-bar .artlib-search { flex: 1 1 100%; min-width: 0; height: 40px; }
+  .artlib-view .artlib-bar .artlib-field { flex: 1 1 0; min-width: 0; justify-content: space-between; padding-right: 7px; }
+  .artlib-view .artlib-bar .artlib-field .sm-select { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .artlib-view .artlib-bar .artlib-field .sm-value { max-width: none; }
+  .artlib-view .artlib-bar .artlib-viewswitch { flex: none; }
+  .artlib-view .artlib-bar-meta { margin-top: 8px; padding-top: 7px; font-size: 11.5px; }
+  .artlib-view .artlib-clear { min-height: 30px; padding: 4px 4px; }
+  .artlib-view .artlib-empty { padding: 0; }
+
+  /* ====================== 产物库 · card gallery ====================== */
+  .artlib-view .artlib-grid { gap: 12px; }
+  .artlib-view .artlib-card { border-radius: var(--r-lg); }
+  .artlib-view .artlib-cover { height: 90px; padding: 11px 13px; }
+  .artlib-view .artlib-cover-mark { width: 36px; height: 36px; border-radius: var(--r-md); }
+  .artlib-view .artlib-cover-mark svg { width: 18px; height: 18px; }
+  .artlib-view .artlib-cover-ext { right: 12px; bottom: -12px; font-size: 48px; }
+  .artlib-view .artlib-cover-kind { left: 13px; bottom: 10px; font-size: 11px; }
+  .artlib-view .artlib-cat { padding: 2px 8px; font-size: 11px; }
+  .artlib-view .artlib-body { gap: 3px; padding: 11px 13px 9px; }
+  .artlib-view .artlib-name { font-size: 14.5px; line-height: 1.4; }
+  .artlib-view .artlib-path { font-size: 11px; }
+  .artlib-view .artlib-taskline { margin-top: 2px; }
+  .artlib-view .artlib-meta { margin-top: 4px; padding-top: 6px; }
+  .artlib-view .artlib-foot { padding: 7px 8px 8px 13px; }
+  .artlib-view .artlib-download { min-height: 34px; padding: 5px 8px; font-size: 12px; }
+
+  /* ====================== 产物库 · list view ====================== */
+  /* The page-level .card padding added 16px around the already-padded rows;
+     drop it so rows use the full card width on a phone. */
+  .artlib-view .artlib-list { padding: 0; }
+  .artlib-view .artlib-list .artlib-row {
+    grid-template-columns: 30px minmax(0, 1fr) 36px; gap: 9px; padding: 10px 12px;
+  }
+  .artlib-view .artlib-row .artlib-name { font-size: 13.5px; }
+  .artlib-view .artlib-row-sub { font-size: 11px; }
+  .artlib-view .artlib-dl-ico { width: 40px; height: 40px; border-radius: var(--r-input); }
+
+  /* ====================== 产物库 · group view ====================== */
+  .artlib-view .artlib-groups { gap: 10px; }
+  .artlib-view .artlib-group { padding: 0; border-radius: var(--r-lg); }
+  /* Stack the header into two tidy rows: code + 2-line title, then count /
+     status / 查看任务 — instead of truncating the task title to 188px. */
+  .artlib-view .artlib-group-head {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center; gap: 6px 8px; padding: 10px 12px;
+  }
+  .artlib-view .artlib-group-code { grid-row: 1; grid-column: 1; align-self: start; margin-top: 1px; }
+  .artlib-view .artlib-group-title {
+    grid-row: 1; grid-column: 2 / 4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; white-space: normal; line-height: 1.4; font-size: 13.5px;
+  }
+  .artlib-view .artlib-group-count { grid-row: 2; grid-column: 1; font-size: 11px; }
+  .artlib-view .artlib-group-head > .pill { grid-row: 2; grid-column: 2; justify-self: start; }
+  .artlib-view .artlib-group-link { grid-row: 2; grid-column: 3; justify-self: end; min-height: 32px; align-items: center; font-size: 12px; }
+
+  /* ====================== 产物库 · preview 抽屉 ====================== */
+  /* theme.css already goes full width ≤700px; these only tighten the narrow
+     header/footer and keep the bottom actions above the safe area. */
+  .artlib-pv-head { padding: 11px 12px 10px; }
+  .artlib-pv-titlerow { gap: 9px; }
+  .artlib-pv-kicker { gap: 4px 6px; }
+  .artlib-pv-title { margin: 4px 0 3px; font-size: 17px; }
+  .artlib-pv-desc { font-size: 11.5px; }
+  .artlib-pv-close { width: 40px; height: 40px; }
+  .artlib-pv-body { padding: 14px 12px 20px; }
+  .artlib-pv-md { padding: 18px 14px 22px; }
+  .artlib-pv-foot { gap: 6px 8px; padding: 8px 10px calc(8px + var(--mobile-safe-bottom, 0px)); }
+  .artlib-pv-navbtn { min-height: 40px; padding: 0 10px; }
+  .artlib-pv-actions { gap: 6px; }
+  .artlib-pv-actions .btn { min-height: 40px; }
+
+  /* ====================== 产物库 · 分享弹窗 ====================== */
+  .artlib-share-backdrop { padding: 9vh 10px 20px; }
+  .artlib-share-head { padding: 15px 14px 6px; }
+  .artlib-share-head h2 { font-size: 18px; }
+  .artlib-share-head p { font-size: 11px; line-height: 1.55; }
+  .artlib-share-x { width: 40px; height: 40px; }
+  .artlib-share-body { padding: 6px 14px 14px; gap: 7px; }
+  .artlib-share-file { padding: 8px 9px; gap: 8px; }
+  .artlib-share-url { height: 42px; }
+  .artlib-share-copy { min-height: 42px; }
+  .artlib-share-foot { flex-wrap: wrap; row-gap: 6px; }
+}
+
+/* --------------------------------------------------------------------------
+   3. Very small phones (≤380px) — keep the last row of pills/titles breathing
+   -------------------------------------------------------------------------- */
+@media (max-width: 380px) {
+  .projects-view .project-stat { padding: 9px 8px 9px 9px; gap: 7px; }
+  .projects-view .project-stat-icon { width: 28px; height: 28px; }
+  .projects-view .project-stat div > span { font-size: 11px; }
+  .project-detail-view .project-detail-title-row h1 { font-size: 24px; }
+  .artlib-view .artlib-stat { padding: 9px 9px; }
+  .artlib-view .artlib-stat-name { font-size: 11px; }
+}
+
+/* --------------------------------------------------------------------------
+   Lead follow-up after independent review (2026-12-23)
+   - Mobile-only back link to the project list (desktop keeps its breadcrumb).
+   - Progress dots without a legend add noise on touch; hide in project task rows.
+   -------------------------------------------------------------------------- */
+.project-back-mobile { display: none; }
+@media (max-width: 640px) {
+  .project-detail-view .project-back-mobile { display: inline-flex; margin-bottom: 4px; }
+  .project-detail-view .project-task-list .task-rail-mini { display: none; }
+}

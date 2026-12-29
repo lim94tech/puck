@@ -1,0 +1,65 @@
+/* ==========================================================================
+   Round-2 task surfaces overrides (owner: tasks-ux). Loaded last in pages.css,
+   i.e. after base / theme / projects and before surfaces + mobile-*.css.
+   Scope: task list rows + compact filter plumbing (desktop defaults) and the
+   task-detail sidebar balance; phone layout lives in mobile-tasks.css /
+   mobile-task-detail.css.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Task list · 5th "提示" column
+   TaskRow puts every hint badge (task-note + task-outcome) into one `.task-hints`
+   wrapper inside `.task-row-top` for list / group / archive rows. The wrapper
+   lands in the existing 5th `minmax(0, 1fr)` grid column, so all hint badges
+   start at the same x as the 提示 header. Project detail does not render the
+   wrapper (4-column `.project-task-list` row stays unchanged).
+   -------------------------------------------------------------------------- */
+.task-list .task-row-top > .task-hints,
+.task-group-list .task-row-top > .task-hints {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+  justify-self: start;
+}
+/* Keep the badge compact like it was inside `.task-meta` — the move should only change
+   the x position, not the pill size. */
+.task-list .task-hints .task-outcome,
+.task-group-list .task-hints .task-outcome {
+  font-size: 11px;
+  padding: 1px 7px 1px 5px;
+  gap: 3px;
+}
+.task-list .task-hints .task-note,
+.task-group-list .task-hints .task-note { white-space: nowrap; }
+@media (max-width: 960px) {
+  /* List rows switch to flex here; an empty wrapper would only add a stray gap. */
+  .task-list .task-row-top > .task-hints:empty,
+  .task-group-list .task-row-top > .task-hints:empty { display: none; }
+}
+
+/* --------------------------------------------------------------------------
+   2. Compact mobile filter plumbing — desktop defaults
+   Above 640px the collapse toggle / active-filter summary do not exist visually
+   and the filter panel is `display: contents`, so the three filter rows remain
+   direct layout children exactly as before (zero desktop regression). The
+   ≤640 block in mobile-tasks.css flips the panel into a collapsible block.
+   -------------------------------------------------------------------------- */
+.tasks-filter-compact { display: none; }
+.tasks-filter-panel { display: contents; }
+
+/* --------------------------------------------------------------------------
+   3. Task detail · sidebar balance
+   task-detail.jsx moves the 最近动态 card out of the sidebar and under the
+   active tab in the main column (capped to the 3 newest entries). The sidebar
+   therefore ends at / above the main column on every tab instead of pinning
+   the document to its own height; no internal sidebar scroll is introduced
+   (it stays `position: static; overflow: visible` from projects.css).
+   -------------------------------------------------------------------------- */
+.task-detail-main > .task-main-activity { margin-top: 14px; }
+.task-main-activity .activity-feed { max-height: none; overflow: visible; padding-right: 0; }
+.task-main-activity .activity-item { padding: 7px 0; }
+@media (max-width: 640px) {
+  .task-detail-main > .task-main-activity { margin-top: 12px; }
+}

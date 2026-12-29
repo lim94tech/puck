@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Puck">
+  <title>Puck</title>
+  <defs>
+    <clipPath id="puck-a3a-blue"><circle cx="40" cy="47" r="22"/></clipPath>
+    <clipPath id="puck-a3a-coral"><circle cx="64" cy="64" r="22"/></clipPath>
+  </defs>
+  <circle cx="40" cy="47" r="22" fill="#3E5BFF"/>
+  <circle cx="64" cy="64" r="22" fill="#FF5A36"/>
+  <g clip-path="url(#puck-a3a-blue)"><circle cx="64" cy="64" r="22" fill="#3E2036"/></g>
+  <circle cx="88" cy="81" r="22" fill="#FFB42E"/>
+  <g clip-path="url(#puck-a3a-coral)"><circle cx="88" cy="81" r="22" fill="#FF400A"/></g>
+</svg>

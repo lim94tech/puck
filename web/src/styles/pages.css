@@ -1,0 +1,21 @@
+/* ==========================================================================
+   Page-level styles — loaded AFTER base/theme/selects so page rules win where
+   they are meant to (control sizes, page-specific layouts), and BEFORE
+   surfaces.css + mobile-*.css so the shared surface pass and phone overrides
+   still win. Previously every page imported its CSS directly and App.jsx was
+   imported before the shared styles in main.jsx, which put all page CSS at the
+   very start of the bundle and silently nullified equal-specificity rules.
+   New page override sheets go last inside this file.
+   ========================================================================== */
+@import './dashboard.css';
+@import './projects.css';
+@import './capability.css';
+@import './feedback-settings.css';
+@import './group-identity.css';
+@import './workspace-settings.css';
+@import './runtime-refresh.css';
+@import './usage-refresh.css';
+@import './todos.css';
+@import './trace-zoom.css';
+@import './task-detail-ux.css';
+@import './project-e2e.css';

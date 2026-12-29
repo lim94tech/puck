@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Mobile forms use a 15px control scale (mobile-shell.css). iOS Safari
+      // auto-zooms the whole page on focus when a field is under 16px and then
+      // never zooms back out, so cap the scale at 1x for iOS only. iOS 10+
+      // Safari still lets the user pinch-zoom; Android never auto-zooms and
+      // keeps unrestricted pinch-zoom. (Tradeoff: on iOS, programmatic
+      // autofocus() on inputs can be ignored while the scale is capped.)
+      (function () {
+        var ua = navigator.userAgent || '';
+        var iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (!iOS) return;
+        var meta = document.querySelector('meta[name="viewport"]');
+        if (meta && !/maximum-scale/.test(meta.content)) {
+          meta.setAttribute('content', meta.content + ', maximum-scale=1');
+        }
+      })();
+    </script>
+    <meta name="theme-color" content="#f4f6fa" />
+    <title>Puck · 工作台</title>
+    <meta name="application-name" content="Puck" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" type="image/png" href="/brand/png/puck-mark-256.png" />
+    <link rel="apple-touch-icon" href="/brand/png/apple-touch-icon.png" />
+    <link rel="mask-icon" href="/brand/puck-glyph.svg" color="#15161A" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

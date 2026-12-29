@@ -1,0 +1,51 @@
+/* ==========================================================================
+   v0.6 · 设置页顶部的「工作空间设置」固定区（不随下方 tab 切换）
+   ========================================================================== */
+.settings-workspace { margin-bottom: 8px; }
+.settings-view .ws-settings-panel { padding: 18px 20px 16px; }
+.settings-view .ws-settings-head { align-items: flex-start; margin-bottom: 12px; }
+.settings-view .ws-settings-head h2 { font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+.settings-view .ws-settings-head .sub { margin-top: 3px; }
+
+.settings-view .ws-settings-grid { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 20px; align-items: start; }
+.settings-view .ws-logo-card {
+  flex-direction: row; align-items: flex-start; gap: 12px;
+  height: auto; align-self: start; margin-bottom: 0; padding: 10px 12px;
+  border: 1px dashed var(--line); border-radius: var(--r-12);
+  background: #fbfcfe;
+}
+.settings-view .ws-logo-card.is-drag { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.settings-view .ws-logo-card .group-id-logo { width: 64px; height: 64px; border-radius: var(--r-lg); }
+.settings-view .ws-logo-card .group-id-logo img { width: 64px; height: 64px; }
+.settings-view .ws-logo-card .group-id-hero-body { gap: 4px; }
+.settings-view .ws-logo-card .group-id-hero-body > b { font-size: 12.5px; }
+.settings-view .ws-logo-card .group-id-hero-actions { margin: 2px 0; gap: 6px; }
+.settings-view .ws-logo-card .field-hint { display: block; font-size: 11px; line-height: 1.5; color: var(--muted-2); }
+
+.settings-view .ws-settings-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.settings-view .ws-settings-form .field-row.two { gap: 12px; }
+.settings-view .ws-settings-form .field { margin: 0; }
+.settings-view .ws-settings-form .field label { font-size: 12px; }
+.settings-view .ws-settings-form .field input,
+.settings-view .ws-settings-form .field textarea { font-size: 13px; padding-top: 7px; padding-bottom: 7px; }
+.settings-view .ws-settings-form .field textarea { min-height: 54px; resize: vertical; }
+.settings-view .ws-settings-form .group-slug-preview { margin: 0; padding: 6px 10px; font-size: 11px; }
+.settings-view .ws-settings-form .ws-settings-actions { margin-top: 0; align-items: center; }
+.settings-view .ws-settings-form .ws-settings-actions .btn { height: 34px; }
+.settings-view .ws-settings-form .save-note { font-size: 11px; color: var(--muted-2); }
+
+.settings-view .settings-subhead { display: flex; align-items: center; gap: 10px; margin: 18px 2px 6px; }
+.settings-view .settings-subhead h2 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); letter-spacing: .01em; white-space: nowrap; }
+.settings-view .settings-subhead::after { content: ''; flex: 1; height: 1px; background: var(--line-2); }
+.settings-view .settings-tabs { margin-bottom: 16px; }
+
+@media (max-width: 960px) {
+  .settings-view .ws-settings-grid { grid-template-columns: 1fr; gap: 12px; }
+  .settings-view .ws-logo-card { flex-direction: row; align-items: center; }
+}
+@media (max-width: 640px) {
+  .settings-view .ws-settings-panel { padding: 14px; }
+  .settings-view .ws-settings-grid { gap: 10px; }
+  .settings-view .ws-settings-form .field-row.two { grid-template-columns: 1fr; }
+  .settings-view .ws-settings-form .ws-settings-actions { flex-wrap: wrap; gap: 8px; }
+}

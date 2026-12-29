@@ -1,0 +1,68 @@
+/* ==========================================================================
+   Shared custom SelectMenu (portal menu).
+   Native <select> elements were fully replaced by SelectMenu; the old native
+   arrow / padding / focus rules are gone (they also caused the .wf-auto-wf
+   wrapper to pick up a second box). Keep this file for the custom control only.
+   ========================================================================== */
+
+/* ==========================================================================
+   Shared custom SelectMenu (portal menu). Added to replace native select
+   dropdowns; native popup styling cannot follow the product's visual system.
+   ========================================================================== */
+.sm-select { position: relative; width: 100%; min-width: 0; }
+.sm-trigger { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; border: 1px solid var(--line); border-radius: var(--r-input); background: #fff; padding: 8px 10px; color: var(--ink); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; transition: border-color var(--dur-2), box-shadow var(--dur-2), background var(--dur-2); }
+.sm-trigger:hover { border-color: #c7d2fe; }
+.sm-trigger:focus-visible, .sm-select.is-open .sm-trigger { outline: none; border-color: #6366f1; box-shadow: var(--ring); }
+.sm-trigger:disabled { opacity: .55; cursor: not-allowed; }
+.sm-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-chev { flex: none; color: var(--muted); transition: transform var(--dur-2); }
+.sm-select.is-open .sm-chev { transform: rotate(180deg); color: var(--accent-dark); }
+.sm-menu { position: fixed; z-index: var(--z-menu); box-sizing: border-box; overflow-y: auto; overflow-x: hidden; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-12); background: #fff; box-shadow: var(--shadow-2); animation: fadeUp var(--dur-1) ease both; }
+.sm-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font: inherit; font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; }
+.sm-option:hover { background: #f5f7ff; }
+.sm-option:focus-visible { outline: 2px solid #6366f1; outline-offset: -2px; background: #f5f7ff; }
+.sm-option.is-on { background: #eef2ff; color: #312e81; font-weight: 600; }
+.sm-option:disabled { opacity: .45; cursor: not-allowed; }
+.sm-option > svg { flex: none; color: var(--accent); }
+.sm-option > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Form fields: same anatomy as .field input / textarea. */
+.field .sm-select { width: 100%; }
+.field .sm-trigger { min-height: 38px; padding: 8px 10px; }
+.role-config-row .field .sm-trigger { height: 38px; min-height: 38px; padding-top: 0; padding-bottom: 0; }
+.project-e2e-block .sm-trigger { font-size: 12px; }
+
+/* Toolbar filter fields: invisible trigger inside .artlib-field pill. */
+.artlib-field .sm-select { flex: 0 1 auto; width: auto; max-width: 116px; }
+.artlib-field .sm-trigger { width: auto; height: 30px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-family: inherit; font-size: 12.5px; gap: 3px; }
+.artlib-field .sm-trigger:focus-visible, .artlib-field .sm-select.is-open .sm-trigger { border: 0; box-shadow: none; }
+.artlib-field .sm-chev { width: 11px; height: 11px; }
+.artlib-field .sm-value { max-width: 116px; }
+
+/* Usage filter pills: same as .uf-field input. */
+.usage-view .uf-field .sm-select { flex: 0 1 auto; width: auto; max-width: 132px; }
+.usage-view .uf-field .sm-trigger { width: auto; height: 30px; padding: 0 0 0 0; border: 0; border-radius: var(--r-sm); background: transparent; box-shadow: none; font-size: 12.5px; gap: 5px; max-width: 132px; }
+.usage-view .uf-field .sm-trigger:focus-visible, .usage-view .uf-field .sm-select.is-open .sm-trigger { border: 0; box-shadow: none; }
+.usage-view .uf-field:focus-within { border-color: #6366f1; box-shadow: var(--ring); }
+.usage-view .uf-field .sm-chev { width: 11px; height: 11px; }
+.usage-view .uf-field.uf-wide .sm-select { flex: 1 1 auto; width: 100%; max-width: none; }
+.usage-view .uf-field.uf-wide .sm-trigger { width: 100%; max-width: none; }
+.usage-view .uf-field.uf-wide .sm-value { max-width: none; }
+
+/* Feedback list inline status control. */
+.feedback-view .fb-item-actions .sm-select { flex: none; width: auto; }
+.feedback-view .fb-item-actions .sm-trigger { width: auto; height: 30px; padding: 0 5px 0 7px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--paper); color: var(--ink-2); font-size: 12px; gap: 3px; }
+.feedback-view .fb-item-actions .sm-trigger:focus-visible, .feedback-view .fb-item-actions .sm-select.is-open .sm-trigger { outline: none; border-color: #6366f1; box-shadow: var(--ring); }
+.feedback-view .fb-item-actions .sm-chev { width: 11px; height: 11px; }
+
+/* Workflow automatic-rule selects. The SelectMenu wrapper is a plain layout
+   box: all box chrome lives on the inner .sm-trigger (the single bordered
+   control), which matches the 34px keyword input beside it. */
+.wf-auto-rule .sm-select.wf-auto-wf { flex: none; width: 190px; height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.wf-auto-rule .wf-auto-wf .sm-trigger { height: 34px; padding: 0 10px; border-radius: var(--r-input); font-size: 12px; }
+@media (max-width: 640px) {
+  .wf-auto-rule .sm-select.wf-auto-wf { width: 100%; }
+  .wf-auto-modal .wf-auto-rule .sm-select.wf-auto-wf .sm-trigger { height: 42px; font-size: 15px; }
+  .usage-view .uf-field .sm-select { flex: 1 1 auto; }
+  .usage-view .uf-field .sm-trigger { height: 32px; }
+}

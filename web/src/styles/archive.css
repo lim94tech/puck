@@ -1,0 +1,205 @@
+/* ==========================================================================
+   v0.7 · 归档任务（只读留档） + 侧边栏唯一「新建任务」入口
+   Loaded after base/theme/refresh so it can safely override the board grid.
+   ========================================================================== */
+
+/* ---------- sidebar: the single global New Task entry ---------- */
+.sidebar .ws-switch { margin-bottom: 10px; }
+.sidebar-new {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex: none;
+  width: 100%; height: 42px; margin: 0 0 16px; padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: var(--r-12);
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+  color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 700; letter-spacing: .01em;
+  box-shadow: var(--shadow-cta);
+  cursor: pointer; transition: transform var(--dur-2) ease, box-shadow var(--dur-2) ease, background var(--dur-2) ease;
+  white-space: nowrap;
+}
+.sidebar-new:hover {
+  background: linear-gradient(135deg, #4338ca 0%, var(--accent-dark) 100%);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-cta-hover);
+}
+.sidebar-new:active { transform: translateY(0); box-shadow: var(--shadow-cta-active); }
+.sidebar-new:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 2px; }
+.sidebar-new-ico {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 22px; height: 22px; border-radius: var(--r-sm); background: rgba(255, 255, 255, .16);
+}
+.sidebar-new-label { line-height: 1; }
+
+@media (max-width: 960px) {
+  .sidebar-new {
+    width: 44px; height: 44px; margin: 4px auto 14px; padding: 0; gap: 0; border-radius: var(--r-12);
+  }
+  .sidebar-new-label { display: none; }
+  .sidebar-new-ico { width: auto; height: auto; background: transparent; }
+}
+
+/* ---------- archive action button ---------- */
+.btn-archive { color: var(--ink-2); border-color: #cbd5e1; background: var(--paper); }
+.btn-archive:hover { color: #b45309; border-color: var(--amber-line); background: var(--amber-soft); }
+.btn-archive svg { flex: none; }
+
+/* ---------- archived status visuals (lists / cards / pills / rails) ---------- */
+.pill-status-archived { background: #eef2f7; color: #475569; }
+.pill-status-archived .pill-dot { opacity: .55; }
+.task-note.is-archived { display: inline-flex; align-items: center; gap: 3px; color: #475569; background: #eef2f7; }
+.task-note.is-archived svg { flex: none; }
+.task-row.is-archived { background: #fbfcfe; }
+.task-row.is-archived:hover { background: var(--paper-2); }
+.task-row.is-archived .task-title { color: var(--ink-2); }
+.task-card.is-archived { border-color: var(--line-2); background: linear-gradient(180deg, #fcfdff 0%, #ffffff 72%); }
+.task-card.is-archived .task-card-title { color: var(--ink-2); }
+.task-card.is-archived:hover { border-color: #cbd5e1; }
+.rail-dot.rail-archived { background: #94a3b8; }
+
+/* Board view (3 wide flow columns + 已结束任务 tray) lives in board.css. */
+
+/* ---------- task detail: archived read-only banner ---------- */
+.eyebrow .eyebrow-status { display: inline-flex; vertical-align: middle; }
+.eyebrow .eyebrow-status .pill { letter-spacing: 0; }
+.detail-view.is-archived .task-title-row h1 { color: var(--ink-2); }
+.archive-banner {
+  display: flex; align-items: flex-start; gap: 12px;
+  margin: 0 0 16px; padding: 14px 16px 13px;
+  border: 1px solid #dbe2f0; border-left: 4px solid #64748b; border-radius: var(--r-lg);
+  background: linear-gradient(100deg, #f8fafc 0%, #ffffff 64%);
+  box-shadow: var(--shadow-soft);
+}
+.archive-banner-ico {
+  width: 36px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-md); background: #eef2f7; color: #475569;
+}
+.archive-banner-main { flex: 1; min-width: 0; }
+.archive-banner-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.archive-banner-head > b { font-size: 14.5px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+.archive-banner-pill {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: var(--r-pill);
+  background: #eef2f7; color: #475569; font-size: 11px; font-weight: 600;
+}
+.archive-banner p { margin: 4px 0 0; color: var(--ink-2); font-size: 12.5px; line-height: 1.65; }
+.archive-banner-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 7px; color: var(--muted); font-size: 11.5px; }
+.archive-banner-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.archive-banner-meta svg { flex: none; color: var(--muted-2); }
+@media (max-width: 560px) {
+  .archive-banner { padding: 12px; gap: 9px; }
+  .archive-banner-ico { width: 30px; height: 30px; border-radius: var(--r-input); }
+}
+
+/* stage rail / live strip / overview empty states in archived mode */
+.stage-live.stage-archived { color: var(--muted); }
+.stage-live.stage-archived > svg { flex: none; color: var(--muted-2); }
+.result-waiting.is-archived {
+  padding: 9px 11px; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--paper-2);
+}
+.result-waiting.is-archived > svg { color: var(--muted); }
+.archive-empty-note {
+  display: flex; align-items: center; gap: 5px; margin-top: 10px; padding-top: 9px;
+  border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--muted);
+}
+.archive-empty-note svg { flex: none; color: var(--muted-2); }
+
+/* read-only property values (no picker for archived tasks) */
+.task-prop-ro {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0;
+  font-size: 12px; font-weight: 600; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere;
+}
+.task-prop-ro svg { flex: none; color: var(--muted); }
+
+/* archive confirmation modal */
+.archive-confirm-hero {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 13px;
+  border: 1px solid var(--line); border-radius: var(--r-12); background: var(--paper-2);
+}
+.archive-confirm-ico {
+  width: 36px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-md); background: #eef2f7; color: #475569;
+}
+.archive-confirm-hero b { display: block; font-size: 13px; color: var(--ink); }
+.archive-confirm-hero p { margin: 3px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.archive-confirm-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.archive-confirm-list li { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.archive-confirm-list li > svg { flex: none; margin-top: 3px; color: var(--muted); }
+.archive-confirm-list b { color: var(--ink); font-weight: 600; }
+.archive-confirm-warn {
+  display: flex; align-items: flex-start; gap: 6px; margin-top: 11px; padding: 9px 11px;
+  border: 1px solid var(--amber-line); border-radius: var(--r-input); background: var(--amber-soft); color: #92400e;
+  font-size: 12px; line-height: 1.55;
+}
+.archive-confirm-warn svg { flex: none; margin-top: 2px; }
+.archive-confirm .modal-actions { margin-top: 16px; }
+
+/* archive read-only notices */
+.verify-archive-note {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px;
+  border: 1px solid #dbe2f0; border-left: 4px solid #64748b; border-radius: var(--r-lg);
+  background: linear-gradient(100deg, #f8fafc 0%, #ffffff 64%);
+}
+.verify-archive-ico {
+  width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-input); background: #eef2f7; color: #475569;
+}
+.verify-archive-note b { display: block; font-size: 13px; color: var(--ink); }
+.verify-archive-note p { margin: 3px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+/* ==========================================================================
+   已归档 · dedicated read-only page + sidebar badge
+   ========================================================================== */
+.archived-view { max-width: 1320px; }
+.archived-page-head { margin-bottom: 14px; }
+.archived-page-head .eyebrow { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); margin-bottom: 2px; }
+/* The eyebrow 「只读留档」 was removed from the archived page head (the note banner
+   below repeats it): match the regular .page-head h1 rhythm so the H1 baseline
+   lines up with 任务 / 待办 / 项目 (was 19px lower than every other page). */
+.archived-page-head h1 { margin: 4px 0 7px; }
+.archived-page-head .page-desc { max-width: 740px; margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--muted); }
+
+.archive-page-note {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 10px 13px;
+  border: 1px solid #dbe2f0; border-left: 4px solid #64748b; border-radius: var(--r-12);
+  background: linear-gradient(100deg, #f8fafc 0%, #ffffff 64%);
+}
+.archive-page-note-ico {
+  width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-input); background: #eef2f7; color: #475569;
+}
+.archive-page-note b { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.archive-page-note p { margin: 2px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+
+.archived-toolbar { margin-bottom: 14px; padding-bottom: 8px; }
+.archived-toolbar .archived-filter-row { align-items: center; gap: 4px 5px; margin: 0 0 8px; padding-top: 0; }
+.archived-toolbar .archived-filter-row .filter-pill { padding: 4px 9px; font-size: 11.5px; }
+.archived-filter-label {
+  flex: 0 0 86px; width: 86px; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 600; color: var(--muted-2); white-space: nowrap;
+}
+.archived-toolbar .archived-groupby-row { align-items: center; gap: 4px 5px; margin-top: 8px; padding: 8px 0 0; }
+.archived-toolbar .archived-groupby-row .archived-filter-label { flex: 0 0 auto; width: auto; margin-right: 2px; }
+.archived-toolbar .archived-groupby-row .filter-pill { padding: 4px 9px; font-size: 11.5px; }
+.archived-toolbar .archived-filter-meta { margin-top: 6px; padding-top: 6px; }
+.archived-toolbar .artlib-bar-row { margin-top: 2px; }
+.archived-board-head { margin-top: 0; }
+.archived-groups { margin-top: 2px; }
+.archived-list-panel { padding: 8px 12px; }
+.archived-loading { padding: 18px 4px; }
+.archived-empty-panel { padding: 12px; }
+.archived-empty-panel .empty { padding: 34px 20px; }
+
+/* Back link shown when an archived task was opened from the dedicated 已归档 list. */
+.task-back-link {
+  display: inline-flex; align-items: center; gap: 4px; margin: 0 0 6px; padding: 4px 9px 4px 6px;
+  border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--muted);
+  font-family: inherit; font-size: 12px; cursor: pointer; transition: color var(--dur-1), background var(--dur-1), border-color var(--dur-1);
+}
+.task-back-link:hover { color: var(--accent-dark); background: var(--accent-soft); border-color: #e0e7ff; }
+.task-back-link svg { flex: none; }
+
+@media (max-width: 640px) {
+  .archived-page-head .page-desc { font-size: 12px; }
+  .archive-page-note { padding: 10px 11px; gap: 8px; }
+  .archive-page-note-ico { width: 26px; height: 26px; border-radius: var(--r-sm); }
+  .archived-view .artlib-viewswitch { margin-left: 0; }
+  .archived-filter-label { flex: 0 0 100%; width: 100%; }
+}

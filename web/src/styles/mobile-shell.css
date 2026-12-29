@@ -1,0 +1,358 @@
+/* ==========================================================================
+   Mobile adaptation · shell, navigation drawer, shared controls & overlays
+   Loaded last from main.jsx so phone rules win over responsive rules in
+   base / theme / refresh / archive.
+   Breakpoints:
+     ≤960px  tablet + phone: off-canvas sidebar drawer, mobile topbar
+     ≤640px  phone: compact spacing, 16px content gutters, bottom-sheet modals
+   ========================================================================== */
+:root {
+  --mobile-topbar-h: 56px;
+  --mobile-safe-top: env(safe-area-inset-top, 0px);
+  --mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Phone form type scale (applied at ≤640px below, also used by the mobile-*
+     page stylesheets). Controls 15px · labels 13px · hints 12.5px. */
+  --mobile-form-control-fs: 15px;
+  --mobile-form-label-fs: 13px;
+  --mobile-form-hint-fs: 12.5px;
+}
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* Modal titles (e.g. run ids / long file names) must wrap instead of pushing the close
+   button outside the dialog on narrow screens. */
+.modal-head > div { min-width: 0; }
+.modal-head h2 { overflow-wrap: anywhere; }
+
+/* Desktop never shows the mobile-only chrome. */
+.mobile-nav-btn,
+.mobile-topbar-ws,
+.mobile-new-btn,
+.mobile-nav-close,
+.mobile-nav-backdrop { display: none; }
+
+@keyframes mobileFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 960px) {
+  html { scrollbar-gutter: auto; }
+  body.mobile-nav-open { overflow: hidden; overscroll-behavior: none; }
+
+  /* ---------- off-canvas navigation drawer ---------- */
+  .sidebar {
+    z-index: var(--z-drawer);
+    width: min(84vw, 304px);
+    transform: translateX(-104%);
+    visibility: hidden;
+    pointer-events: none;
+    box-shadow: none;
+    padding: calc(18px + var(--mobile-safe-top)) 14px calc(16px + var(--mobile-safe-bottom));
+    /* The nav list is taller than a phone viewport once the workspace block,
+       utilities and user card are included — let the drawer scroll itself. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transition: transform var(--dur-4) cubic-bezier(.22, 1, .36, 1), visibility var(--dur-4) linear, box-shadow var(--dur-4) ease;
+  }
+  .sidebar.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: var(--shadow-drawer-r);
+  }
+  .mobile-nav-close {
+    display: inline-flex;
+    position: absolute;
+    top: calc(15px + var(--mobile-safe-top));
+    right: 12px;
+    z-index: 2;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--r-md);
+    color: var(--muted);
+    background: var(--paper-2);
+  }
+  .mobile-nav-close:hover, .mobile-nav-close:active { background: #eef2ff; color: var(--accent-dark); }
+  .mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-drawer-backdrop);
+    background: rgba(15, 23, 42, .44);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    animation: mobileFadeIn var(--dur-3) ease both;
+  }
+
+  /* Restore the full sidebar identity inside the drawer (base collapses it to a rail). */
+  .brand { padding: 2px 8px 12px; }
+  .brand-word { display: inline; }
+  .ws-switch { width: 100%; justify-content: flex-start; gap: 8px; padding: 9px 11px; }
+  .ws-name { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws-switch > svg { display: block; }
+  .sidebar-new { width: 100%; height: 44px; margin: 0 0 10px; padding: 0 12px; gap: 8px; border-radius: var(--r-12); }
+  .sidebar-new-label { display: inline; }
+  .sidebar-new-ico { width: 22px; height: 22px; background: rgba(255, 255, 255, .16); }
+  .nav-group-label { display: block; padding: 0 12px 4px; }
+  .nav-group + .nav-group { margin-top: 10px; }
+  .nav-item { justify-content: flex-start; gap: 11px; padding: 8px 12px; min-height: 40px; }
+  .nav-item > span { display: inline; }
+  .nav-badge { display: inline-block; }
+  .side-util { justify-content: flex-start; gap: 9px; padding: 9px 12px; margin-bottom: 8px; }
+  .side-util > span { display: inline; }
+  .side-health { display: flex; padding: 0 4px 10px; }
+  .side-health-item { min-height: 28px; padding: 4px 9px; }
+  .side-user { justify-content: flex-start; gap: 9px; padding: 11px 7px 2px; }
+  .side-user > div { display: block; }
+  .sidebar-spacer { min-height: 6px; }
+
+  /* ---------- mobile topbar ---------- */
+  .main { margin-left: 0; min-height: 100dvh; }
+  .topbar {
+    height: calc(var(--mobile-topbar-h) + var(--mobile-safe-top));
+    padding: var(--mobile-safe-top) 12px 0;
+    gap: 8px;
+    background: rgba(244, 246, 250, .94);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-crumb { display: none; }
+  .mobile-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin-left: -4px;
+    border-radius: var(--r-12);
+    color: var(--ink);
+    background: transparent;
+    transition: background var(--dur-2);
+  }
+  .mobile-nav-btn:hover, .mobile-nav-btn:active { background: rgba(15, 23, 42, .06); }
+  .mobile-topbar-ws {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 270px;
+    height: 42px;
+    margin-right: auto;
+    padding: 4px 8px 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-12);
+    background: var(--paper);
+    color: var(--ink);
+    text-align: left;
+    box-shadow: var(--shadow-1);
+    transition: border-color var(--dur-2), background var(--dur-2), box-shadow var(--dur-2);
+  }
+  .mobile-topbar-ws:hover, .mobile-topbar-ws.is-open {
+    border-color: #c7d2fe;
+    background: #f8f9ff;
+    box-shadow: var(--shadow-accent-xs);
+  }
+  .mobile-topbar-ws .group-logo { border-radius: var(--r-sm); flex: none; }
+  .mobile-topbar-ws-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 0; flex: 1; min-width: 0; line-height: 1.22; }
+  .mobile-topbar-ws-copy b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .mobile-topbar-ws-copy em { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+  .mobile-topbar-ws > svg { flex: none; color: var(--muted); }
+  .mobile-new-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: none;
+    height: 40px;
+    padding: 0 11px;
+    border-radius: var(--r-12);
+    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    box-shadow: var(--shadow-cta-mobile);
+    transition: transform var(--dur-2), box-shadow var(--dur-2);
+  }
+  .mobile-new-btn:active { transform: scale(.97); }
+
+  .content { padding: 18px 20px calc(30px + var(--mobile-safe-bottom)); max-width: none; }
+  .page-head { flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+  .page-head h1 { font-size: 28px; }
+  .card-head > div { min-width: 0; }
+  .card-head .text-link { flex: none; white-space: nowrap; }
+
+  /* Workspace menu opens below the mobile topbar and fits the small screen. */
+  .ws-menu {
+    top: calc(var(--mobile-topbar-h) + var(--mobile-safe-top) + 6px);
+    left: 12px;
+    width: min(320px, calc(100vw - 24px));
+    max-height: calc(100dvh - var(--mobile-topbar-h) - var(--mobile-safe-top) - 20px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ws-item { min-height: 44px; }
+  .ws-menu-new { min-height: 40px; }
+
+  /* Shared toolbar controls: a slightly taller touch target on touch screens. */
+  .artlib-search { height: 40px; }
+  .artlib-field { height: 40px; }
+  /* 40px touch targets: the switch pill grows to fit 40px buttons. */
+  .artlib-viewswitch { height: 46px; align-items: center; }
+  .artlib-viewswitch button { height: 40px; }
+  .filter-pill { min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
+  .btn-sm { min-height: 34px; }
+}
+
+@media (max-width: 640px) {
+  .content { padding: 16px 16px calc(28px + var(--mobile-safe-bottom)); }
+  .page-head { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 16px; }
+  .page-head > div:first-child { min-width: 0; }
+  .page-head h1 { margin: 7px 0 6px; font-size: 26px; }
+  .page-desc { font-size: 12.5px; line-height: 1.62; }
+  .page-head-actions { width: 100%; flex-wrap: wrap; }
+  .page-head-actions > .btn { flex: 1 1 auto; }
+  /* Page CSS (e.g. usage/workflows) sets align-items:flex-end for the desktop row;
+     once stacked on a phone the title block must span the full width, not shrink right. */
+  .app .view .page-head { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 16px; }
+  .app .view .page-head > div:first-child { width: 100%; min-width: 0; }
+  .app .view .page-head-actions { width: 100%; flex-wrap: wrap; }
+  .card { padding: 16px; }
+  .card-head { gap: 10px; margin-bottom: 11px; }
+  .card-head h2, .card h2 { font-size: 14px; }
+  .btn { min-height: 40px; }
+  .btn-sm { min-height: 36px; }
+  .filter-pill { min-height: 38px; }
+  .artlib-field .sm-trigger { min-height: 36px; height: 36px; }
+  /* We render our own clear button; don't also show the browser's native search cancel X. */
+  .artlib-search input[type="search"]::-webkit-search-cancel-button,
+  .artlib-search input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  /* ---------- phone form typography ----------
+     The old blanket 16px rule existed only to stop iOS Safari auto-zooming on
+     focus. It made native inputs/selects/textarea 16px while labels stayed
+     12px, hints 11px, tabs 12.5px and custom SelectMenu triggers 11-13px — the
+     fields towered over the text describing them, and native vs custom
+     selects didn't even match each other. One scale now applies to every
+     mobile form: 15px controls, 13px labels, 12.5px hints, 13.5px tabs.
+     iOS focus-zoom is handled by the iOS-only maximum-scale=1 viewport patch
+     in index.html; Android never auto-zooms on focus. At 15px/1.5 a
+     single-line input is ~42px tall (>=40px touch target). */
+  .app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .app textarea,
+  .modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .modal textarea {
+    font-size: var(--mobile-form-control-fs);
+    line-height: 1.5;
+  }
+  .app .field,
+  .modal .field { gap: 6px; }
+  .app .field > label,
+  .modal .field > label { font-size: var(--mobile-form-label-fs); line-height: 1.45; }
+  .app .field label .optional,
+  .modal .field label .optional { font-size: 12px; }
+  .app .field-hint,
+  .modal .field-hint { font-size: var(--mobile-form-hint-fs); line-height: 1.55; }
+  .app .field > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .app .field > textarea,
+  .modal .field > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .modal .field > textarea { min-height: 42px; }
+  .app .field > textarea,
+  .modal .field > textarea { min-height: 84px; }
+  /* SelectMenu triggers are buttons, so the native-control rule above never
+     touched them. Match them to the 15px/42px field controls on phones. */
+  .app .field .sm-trigger,
+  .modal .field .sm-trigger {
+    font-size: var(--mobile-form-control-fs);
+    line-height: 1.45;
+    min-height: 42px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .modal-note { font-size: 12px; }
+
+  /* New-task modal: the same readable scale for its supporting copy, chips
+     and repo rows (they were 10.5-12.5px next to the 16px fields). */
+  .newtask-group { padding: 8px 10px; font-size: 12.5px; }
+  .newtask-group-label,
+  .newtask-group-hint { font-size: 11.5px; }
+  .newtask-group .group-pill { font-size: 12px; }
+  .example-chip { min-height: 40px; padding: 6px 12px; font-size: 12px; }
+  .checkline input[type="checkbox"],
+  .repo-option input[type="checkbox"] { width: 18px; height: 18px; margin-top: 1px; }
+  .checkline b { font-size: 13px; }
+  .checkline em { font-size: 12px; line-height: 1.5; }
+  .repo-picker { gap: 7px; }
+  .repo-option { min-height: 44px; padding: 10px 10px; }
+  .repo-option-name b { font-size: 13.5px; }
+  .repo-option-desc { font-size: 12px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+  .workflow-preview-desc { font-size: 12.5px; line-height: 1.6; }
+  .workflow-steps { font-size: 11.5px; }
+  .workflow-roles { font-size: 12px; }
+
+  /* Screen-edge toasts instead of a narrow right-aligned stack. */
+  .toast-stack {
+    top: calc(var(--mobile-topbar-h) + var(--mobile-safe-top) + 8px);
+    left: 12px;
+    right: 12px;
+    align-items: stretch;
+  }
+  .toast { max-width: none; width: 100%; font-size: 12.5px; padding: 11px 12px; border-radius: var(--r-12); }
+
+  /* Modals become near-full-width bottom sheets that scroll internally. */
+  .modal-backdrop {
+    padding: 8px 8px calc(8px + var(--mobile-safe-bottom));
+    align-items: flex-end;
+  }
+  .modal {
+    max-height: calc(100dvh - 16px - var(--mobile-safe-bottom));
+    border-radius: var(--r-2xl);
+    border-color: rgba(226, 232, 240, .9);
+    box-shadow: var(--shadow-sheet);
+  }
+  .modal-head { padding: 16px 16px 10px; gap: 10px; }
+  .modal-head h2 { font-size: 21px; line-height: 1.25; }
+  .modal-head p { margin-top: 4px; font-size: 12.5px; line-height: 1.55; }
+  .modal-head .icon-btn { width: 40px; height: 40px; flex: none; margin-right: -4px; }
+  .modal-body { padding: 0 16px 0; gap: 11px; }
+  .modal-body > :last-child:not(.modal-actions) { margin-bottom: 16px; }
+  .modal-body > .modal-actions:last-child,
+  .modal:not(.wf-edit-modal) .modal-body > .modal-actions:last-child {
+    margin: 4px -16px 0;
+    padding: 10px 16px calc(10px + var(--mobile-safe-bottom));
+    background: var(--paper);
+  }
+  .modal-actions { gap: 8px; }
+  .modal-actions-right { flex: 1 1 auto; justify-content: flex-end; }
+  .modal-actions .btn { min-height: 42px; padding-left: 16px; padding-right: 16px; }
+  .modal-note { flex: 1 1 100%; }
+  .example-row { gap: 6px; font-size: 12px; }
+  .newtask-group { flex-wrap: wrap; }
+  /* Fits six 44px repo rows + 7px gaps + 2px padding exactly (303px) so no
+     row is sliced in half; a bottom fade hints at more content only when the
+     list actually overflows (7+ repos). */
+  .repo-picker { max-height: min(46vh, 303px); }
+  .repo-picker:has(> .repo-option:nth-child(7)) {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+  }
+  .checkline { min-height: 44px; padding: 10px 12px; }
+}
+
+@media (max-width: 380px) {
+  .mobile-topbar-ws { max-width: none; }
+  .mobile-new-btn { padding: 0 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .mobile-nav-backdrop, .modal { transition: none !important; animation: none !important; }
+}

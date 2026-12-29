@@ -1,0 +1,80 @@
+/* ==========================================================================
+   Mobile adaptation · 交付物阅读页 (#/preview/...)
+   The reader is a standalone route (no app shell), opened from share links
+   on phones. Keep the sticky bar compact and give the paper the full width.
+   ========================================================================== */
+@media (max-width: 960px) {
+  .reader-bar-inner {
+    flex-wrap: nowrap;
+    padding: 8px 16px;
+    gap: 10px;
+    min-height: 56px;
+  }
+  .reader-bar-mid { order: initial; flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
+  .reader-file-text b, .reader-file-text > span { max-width: none; }
+  .reader-bar-left { min-width: 0; }
+  .reader-main { padding: 18px 16px 44px; }
+  .reader-head { margin-bottom: 14px; }
+  .reader-paper { padding: 26px 22px 30px; }
+}
+
+@media (max-width: 640px) {
+  .reader-bar-inner { padding: 8px 12px; gap: 7px; min-height: 54px; }
+  .reader-brand { gap: 0; flex: none; min-width: 40px; min-height: 40px; justify-content: center; }
+  .reader-brand > span:last-child { display: none; }
+  .reader-bar-sep { display: none; }
+  .reader-bar-left { gap: 5px; flex: none; }
+  .reader-back { padding: 6px 5px; font-size: 12px; gap: 3px; min-height: 40px; }
+  .reader-back[title="打开产物库"] { display: none; }
+  .reader-back[title="返回任务"] { font-size: 0; gap: 0; width: 40px; height: 40px; justify-content: center; padding: 0; }
+  .reader-back[title="返回任务"] > svg { width: 17px; height: 17px; }
+  .reader-file { gap: 7px; }
+  .reader-file-ico { width: 28px; height: 28px; border-radius: var(--r-sm); }
+  .reader-file-text b { font-size: 12.5px; max-width: 100%; }
+  .reader-file-text > span { display: none; }
+  .reader-bar-actions { gap: 5px; }
+  .reader-btn { height: 40px; }
+  .reader-bar-actions .reader-btn:first-child { width: 40px; min-height: 40px; padding: 0; gap: 0; font-size: 0; flex: none; }
+  .reader-bar-actions .reader-btn:first-child svg { width: 16px; height: 16px; }
+  .reader-bar-actions .reader-btn:last-child { padding: 0 9px; font-size: 11.5px; gap: 4px; min-height: 40px; }
+
+  .reader-main { padding: 14px 12px 40px; }
+  .reader-head { padding: 0 2px; margin-bottom: 12px; }
+  .reader-title { font-size: 23px; line-height: 1.3; margin: 6px 0 8px; }
+  .reader-eyebrow { font-size: 11px; letter-spacing: .06em; gap: 5px; }
+  .reader-meta { gap: 5px 10px; font-size: 11px; }
+  .reader-meta > span { flex: none; }
+  .reader-meta-link { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+  .reader-meta-link .mono { flex: none; }
+  .reader-path { overflow-wrap: anywhere; line-height: 1.5; }
+  .reader-report-hint { font-size: 11.5px; line-height: 1.55; }
+  .reader-paper { padding: 22px 16px 26px; border-radius: var(--r-lg); }
+  .reader-md { font-size: 14px; line-height: 1.82; }
+  .reader-md h1 { font-size: 23px; margin: .9em 0 .5em; padding-bottom: 8px; }
+  .reader-md h2 { font-size: 19px; margin: 1.35em 0 .5em; padding-bottom: 6px; }
+  .reader-md h3 { font-size: 16px; margin: 1.25em 0 .45em; }
+  .reader-md h4 { font-size: 14.5px; }
+  .reader-md p { margin: .7em 0; }
+  .reader-md pre { padding: 11px 12px; border-radius: var(--r-input); }
+  .reader-md pre code { font-size: 11px; line-height: 1.65; }
+  .reader-md code { font-size: 11.5px; }
+  .reader-md table { font-size: 11.5px; }
+  .reader-md th, .reader-md td { padding: 6px 8px; }
+  .reader-md blockquote { padding: 7px 12px; }
+  .reader-related { margin-top: 18px; }
+  .reader-related-head { padding: 0 2px 8px; }
+  .reader-related-item { padding: 9px 9px; gap: 7px; }
+  .reader-rel-body b { font-size: 12px; }
+  .reader-foot { margin-top: 18px; padding-top: 12px; font-size: 11px; line-height: 1.55; }
+  .reader-error { margin-top: 30px; padding: 14px; }
+  .reader-error h1 { font-size: 24px; }
+  .reader-binary { padding: 28px 8px 20px; }
+  .reader-image img { border-radius: var(--r-sm); }
+  .reader-pre { font-size: 11.5px; line-height: 1.7; }
+}
+
+@media (max-width: 360px) {
+  .reader-bar-inner { gap: 5px; padding-left: 8px; padding-right: 8px; }
+  .reader-bar-actions .reader-btn:last-child { padding: 0 7px; font-size: 11px; }
+  .reader-bar-actions .reader-btn:last-child svg { width: 12px; height: 12px; }
+}
