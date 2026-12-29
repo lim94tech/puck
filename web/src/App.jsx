@@ -8,65 +8,100 @@ import { ArchivedView, TasksView } from './pages/tasks.jsx';
 import { TodosView } from './pages/todos.jsx';
 import { TaskDetailView } from './pages/task-detail.jsx';
 import { SettingsView } from './pages/settings.jsx';
-import { SubAgentsView, ToolsView, ReposView } from './pages/capabilities.jsx';
+import { ToolsView, ReposView } from './pages/capabilities.jsx';
 import { ProjectDetailView, ProjectsView } from './pages/projects.jsx';
 import { UsageView } from './pages/usage.jsx';
 import { FeedbackView } from './pages/feedback.jsx';
 import { ArtifactsView } from './pages/artifacts.jsx';
 import { PreviewPage } from './pages/preview.jsx';
 import { SessionsView } from './pages/sessions.jsx';
-import { WorkflowsView } from './pages/workflows.jsx';
+import { SchedulesView, ScheduleEditorView } from './pages/schedules.jsx';
+import { AgentsView } from './pages/agents.jsx';
 
-// Information architecture (v0.6):
-//   工作   → 总览 / 任务 / 产物库
-//   运行   → Session / 用量
-//   配置   → 工作流 / 子 Agent / 工具与技能 / 代码库 / 设置
-// Each destination is a first-class page; 工作流 / 子 Agent / 工具与技能 / 代码库 are
-// each one clearly-named object instead of being mixed into a vague "能力" bucket.
+// Information architecture (2026-12-29):
+//   总览（独立）
+//   任务   → 待办 / 任务 / 已归档 / 定时任务
+//   资源   → 项目 / 代码库 / 产物库 / 智能体（子 Agent + 工作流）/ 工具与技能
+//   统计   → Session / 用量
+//   设置   → 工作空间 / 运行策略 / 执行器与 Runtime
+// 原设置页的子 tab 提升为侧栏子菜单；旧 /workflows、/capabilities?tab=… 链接保持可用。
+const SETTINGS_NAV = [
+  { key: 'settings-workspace', label: '工作空间', icon: 'FolderOpen', tab: 'workspace', path: '/settings?tab=workspace' },
+  { key: 'settings-policy', label: '运行策略', icon: 'Zap', tab: 'policy', path: '/settings?tab=policy' },
+  { key: 'settings-runtime', label: '执行器与 Runtime', icon: 'Cpu', tab: 'runtime', path: '/settings?tab=runtime' },
+];
+const SETTINGS_TABS = SETTINGS_NAV.map((s) => s.tab);
+function settingsTabOf(route) {
+  const raw = route?.initialTab;
+  if (raw === 'group') return 'workspace';
+  return SETTINGS_TABS.includes(raw) ? raw : 'workspace';
+}
+
 const NAV_GROUPS = [
   {
-    title: '工作',
+    title: '',
     items: [
-      { key: 'dashboard', label: '总览', icon: 'LayoutDashboard', path: '/', match: (p) => p === '/' || p === '' },
-      { key: 'todos', label: '待办', icon: 'CircleDot', path: '/todos', match: (p) => p.startsWith('/todos') },
-      { key: 'tasks', label: '任务', icon: 'ListTodo', path: '/tasks', match: (p) => p === '/tasks' || p.startsWith('/tasks/') },
-      { key: 'archived', label: '已归档', icon: 'Archive', path: '/archived', match: (p) => p.startsWith('/archived') },
-      { key: 'projects', label: '项目', icon: 'Blocks', path: '/projects', match: (p) => p.startsWith('/projects') },
-      { key: 'artifacts', label: '产物库', icon: 'PackageCheck', path: '/artifacts', match: (p) => p.startsWith('/artifacts') },
+      { key: 'dashboard', label: '总览', icon: 'LayoutDashboard', path: '/', match: (r) => r.name === 'dashboard' },
     ],
   },
   {
-    title: '运行',
+    title: '任务',
     items: [
-      { key: 'sessions', label: 'Session', icon: 'Layers', path: '/sessions', match: (p) => p.startsWith('/sessions') },
-      { key: 'usage', label: '用量', icon: 'Gauge', path: '/usage', match: (p) => p.startsWith('/usage') },
+      { key: 'todos', label: '待办', icon: 'CircleDot', path: '/todos', match: (r) => r.name === 'todos' },
+      { key: 'tasks', label: '任务', icon: 'ListTodo', path: '/tasks', match: (r) => r.name === 'tasks' || (r.name === 'task' && !r.fromArchived) },
+      { key: 'archived', label: '已归档', icon: 'Archive', path: '/archived', match: (r) => r.name === 'archived' || (r.name === 'task' && r.fromArchived) },
+      { key: 'schedules', label: '定时任务', icon: 'CalendarClock', path: '/schedules', match: (r) => r.name === 'schedules' || r.name === 'schedule-editor' },
     ],
   },
   {
-    title: '配置',
+    title: '资源',
     items: [
-      { key: 'workflows', label: '工作流', icon: 'Workflow', path: '/workflows', match: (p) => p.startsWith('/workflows') },
-      { key: 'agents', label: '子 Agent', icon: 'Bot', path: '/agents', match: (p) => p.startsWith('/agents') },
-      { key: 'tools', label: '工具与技能', icon: 'Wrench', path: '/tools', match: (p) => p.startsWith('/tools') },
-      { key: 'repos', label: '代码库', icon: 'FolderGit2', path: '/repos', match: (p) => p.startsWith('/repos') },
-      { key: 'settings', label: '设置', icon: 'Settings', path: '/settings', match: (p) => p.startsWith('/settings') },
+      { key: 'projects', label: '项目', icon: 'Blocks', path: '/projects', match: (r) => r.name === 'projects' || r.name === 'project' },
+      { key: 'repos', label: '代码库', icon: 'FolderGit2', path: '/repos', match: (r) => r.name === 'repos' },
+      { key: 'artifacts', label: '产物库', icon: 'PackageCheck', path: '/artifacts', match: (r) => r.name === 'artifacts' },
+      { key: 'agents', label: '智能体', icon: 'Bot', path: '/agents', match: (r) => r.name === 'agents' },
+      { key: 'tools', label: '工具与技能', icon: 'Wrench', path: '/tools', match: (r) => r.name === 'tools' },
     ],
+  },
+  {
+    title: '统计',
+    items: [
+      { key: 'sessions', label: 'Session', icon: 'Layers', path: '/sessions', match: (r) => r.name === 'sessions' },
+      { key: 'usage', label: '用量', icon: 'Gauge', path: '/usage', match: (r) => r.name === 'usage' },
+    ],
+  },
+  {
+    title: '设置',
+    items: SETTINGS_NAV.map((s) => ({ key: s.key, label: s.label, icon: s.icon, path: s.path, match: (r) => r.name === 'settings' && settingsTabOf(r) === s.tab })),
   },
 ];
 
 const NAV = NAV_GROUPS.flatMap((g) => g.items);
 const UTIL_NAV = { key: 'feedback', label: '反馈', icon: 'Lightbulb', path: '/feedback', match: (p) => p.startsWith('/feedback') };
+function activeNavKey(route) {
+  if (route.name === 'feedback') return 'feedback';
+  return NAV.find((n) => n.match?.(route))?.key || '';
+}
+
+// Sidebar group collapse state (persisted per browser). 总览 has no group header so it stays
+// visible; navigating into a collapsed group auto-expands it, but collapsing the current group
+// is respected until the route moves to another group.
+const NAV_COLLAPSE_KEY = 'puck.nav.collapsed.v1';
+function readNavCollapsed() {
+  try {
+    if (typeof window === 'undefined') return {};
+    const raw = window.localStorage.getItem(NAV_COLLAPSE_KEY);
+    const v = raw ? JSON.parse(raw) : {};
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
+function saveNavCollapsed(v) {
+  try { if (typeof window !== 'undefined') window.localStorage.setItem(NAV_COLLAPSE_KEY, JSON.stringify(v)); } catch { /* ignore */ }
+}
 
 const PAGE_TITLE = {
-  dashboard: '总览', tasks: '任务', archived: '已归档', todos: '待办', task: '任务详情', project: '项目详情', usage: '用量', feedback: '反馈', artifacts: '产物库', workflows: '工作流', agents: '子 Agent', tools: '工具与技能', projects: '项目', repos: '代码库',
-  sessions: 'Session 运行时', settings: '设置', preview: '交付物预览', notfound: '页面不存在',
-};
-
-// Which sidebar item should light up for a parsed route (legacy URLs included).
-const NAV_KEY_BY_ROUTE = {
-  dashboard: 'dashboard', tasks: 'tasks', archived: 'archived', todos: 'todos', task: 'tasks', artifacts: 'artifacts', project: 'projects',
-  sessions: 'sessions', usage: 'usage',
-  workflows: 'workflows', agents: 'agents', tools: 'tools', projects: 'projects', repos: 'repos', settings: 'settings', feedback: 'feedback',
+  dashboard: '总览', tasks: '任务', archived: '已归档', todos: '待办', task: '任务详情', project: '项目详情', usage: '用量', feedback: '反馈', artifacts: '产物库', workflows: '工作流', agents: '智能体', tools: '工具与技能', projects: '项目', repos: '代码库',
+  sessions: 'Session 运行时', schedules: '定时任务', 'schedule-editor': '定时任务', settings: '设置', preview: '交付物预览', notfound: '页面不存在',
 };
 
 function parseRoute(route) {
@@ -87,16 +122,17 @@ function parseRoute(route) {
   if (p === '/usage') return { name: 'usage', query: q };
   if (p === '/feedback') return { name: 'feedback', query: q };
   if (p === '/artifacts') return { name: 'artifacts', query: q };
-  if (p === '/workflows') return { name: 'workflows', query: q };
+  // 工作流已并入「资源 → 智能体」；旧 /workflows 链接落到智能体的工作流 tab。
+  if (p === '/workflows') return { name: 'agents', initialTab: 'workflows', legacyWorkflows: true, query: q };
   // legacy: /capabilities?tab=… used to be one 能力 page; map each tab to its new first-class page
   if (p === '/capabilities') {
     const t = q.get('tab') || '';
-    if (t === 'workflows') return { name: 'workflows', query: q };
-    if (t === 'roles') return { name: 'agents', query: q };
+    if (t === 'workflows') return { name: 'agents', initialTab: 'workflows', legacyWorkflows: true, query: q };
+    if (t === 'roles') return { name: 'agents', initialTab: 'roles', query: q };
     if (t === 'repos') return { name: 'repos', query: q };
     return { name: 'tools', initialTab: t === 'skills' ? 'skills' : 'mcp', query: q };
   }
-  if (p === '/agents') return { name: 'agents', query: q };
+  if (p === '/agents') return { name: 'agents', initialTab: q.get('tab') === 'workflows' ? 'workflows' : 'roles', query: q };
   if (p === '/tools') return { name: 'tools', initialTab: q.get('tab') || null, query: q };
   if (p === '/projects') return { name: 'projects', query: q };
   m = p.match(/^\/projects\/([^/]+)$/);
@@ -105,6 +141,10 @@ function parseRoute(route) {
   // /runs 保留为旧链接兼容：统一落到 Session 运行时。
   if (p === '/runs') return { name: 'sessions', query: q };
   if (p === '/sessions') return { name: 'sessions', query: q };
+  if (p === '/schedules/new') return { name: 'schedule-editor', scheduleId: null, templateKey: q.get('template') || null, query: q };
+  m = p.match(/^\/schedules\/([^/]+)\/edit$/);
+  if (m) return { name: 'schedule-editor', scheduleId: safeDecode(m[1]), templateKey: null, query: q };
+  if (p === '/schedules') return { name: 'schedules', query: q };
   if (p === '/settings') return { name: 'settings', initialTab: q.get('tab') || null, query: q };
   m = p.match(/^\/preview\/([^/]+)(?:\/([^/]+))?$/);
   if (m) return { name: 'preview', code: safeDecode(m[1]), artifactId: q.get('artifact') || (m[2] ? safeDecode(m[2]) : null), group: q.get('group') || null, query: q };
@@ -115,8 +155,11 @@ export default function App() {
   const [route, navigate] = useHashRoute();
   const tick = useDebouncedTick();
   const parsed = createMemo(() => parseRoute(route()));
-  // Canonicalize the legacy #/tasks?status=archived link to the dedicated #/archived page.
-  createEffect(() => { if (parsed().legacyArchived) navigate('/archived'); });
+  // Canonicalize legacy URLs: #/tasks?status=archived → #/archived; #/workflows → #/agents?tab=workflows.
+  createEffect(() => {
+    if (parsed().legacyArchived) navigate('/archived');
+    else if (parsed().legacyWorkflows) navigate('/agents?tab=workflows');
+  });
   const [toasts, setToasts] = createSignal([]);
   const [groupEpoch, setGroupEpoch] = createSignal(0);
   const [newOpen, setNewOpen] = createSignal(false);
@@ -125,6 +168,30 @@ export default function App() {
   const [newGroupOpen, setNewGroupOpen] = createSignal(false);
   const [switching, setSwitching] = createSignal(null);
   const [health, setHealth] = createSignal(null);
+  const [navCollapsed, setNavCollapsed] = createSignal(readNavCollapsed());
+  const isNavCollapsed = (title) => Boolean(title && navCollapsed()[title]);
+  function toggleNavGroup(title) {
+    setNavCollapsed((cur) => {
+      const next = { ...cur, [title]: !cur[title] };
+      saveNavCollapsed(next);
+      return next;
+    });
+  }
+  let lastNavGroup = null;
+  createEffect(() => {
+    const key = activeNavKey(parsed());
+    const grp = NAV_GROUPS.find((g) => g.title && g.items.some((i) => i.key === key));
+    if (!grp) { lastNavGroup = null; return; }
+    if (lastNavGroup === grp.title) return;
+    lastNavGroup = grp.title;
+    if (isNavCollapsed(grp.title)) {
+      setNavCollapsed((cur) => {
+        const next = { ...cur, [grp.title]: false };
+        saveNavCollapsed(next);
+        return next;
+      });
+    }
+  });
 
   const renderTick = () => tick() + groupEpoch() * 100;
   // Workspace identity changes rarely; don't re-fetch/cancel it on every SSE tick. Under
@@ -300,25 +367,40 @@ export default function App() {
 
             <nav class="nav nav-groups">
               <For each={NAV_GROUPS}>
-                {(g) => (
-                  <div class="nav-group">
-                    <div class="nav-group-label">{g.title}</div>
-                    <For each={g.items}>
-                      {(n) => {
-                        // 从已归档页进入的归档任务详情，让「已归档」保持高亮（面包屑也可返回已归档）。
-                        const on = () => ((parsed().name === 'task' && parsed().fromArchived) ? 'archived' : NAV_KEY_BY_ROUTE[parsed().name]) === n.key;
-                        return (
-                          <a href={`#${n.path}`} class={`nav-item ${on() ? 'is-on' : ''}`} aria-current={on() ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate(n.path); }}>
-                            <Icon name={n.icon} size={17} strokeWidth={1.8} />
-                            <span>{n.label}</span>
-                            <Show when={n.key === 'tasks' && activeCount() > 0}><em class="nav-badge">{activeCount()}</em></Show>
-                            <Show when={n.key === 'todos' && todoCount() > 0}><em class="nav-badge nav-badge-todo">{todoCount()}</em></Show>
-                          </a>
-                        );
-                      }}
-                    </For>
-                  </div>
-                )}
+                {(g, gi) => {
+                  const groupId = `nav-group-${gi()}`;
+                  const hasActive = () => Boolean(g.title) && g.items.some((n) => n.key === activeNavKey(parsed()));
+                  return (
+                    <div class={`nav-group ${isNavCollapsed(g.title) ? 'is-collapsed' : ''}`}>
+                      <Show when={g.title}>
+                        <button type="button" class={`nav-group-toggle ${hasActive() ? 'is-current' : ''}`}
+                          aria-expanded={!isNavCollapsed(g.title)} aria-controls={groupId}
+                          title={`${isNavCollapsed(g.title) ? '展开' : '收起'}「${g.title}」`}
+                          onClick={() => toggleNavGroup(g.title)}>
+                          <span>{g.title}</span>
+                          <Icon name="ChevronDown" size={13} class={`nav-group-chevron ${isNavCollapsed(g.title) ? 'is-collapsed' : ''}`} />
+                        </button>
+                      </Show>
+                      <Show when={!g.title || !isNavCollapsed(g.title)}>
+                        <div class="nav-group-items" id={g.title ? groupId : undefined}>
+                          <For each={g.items}>
+                            {(n) => {
+                              const on = () => activeNavKey(parsed()) === n.key;
+                              return (
+                                <a href={`#${n.path}`} class={`nav-item ${on() ? 'is-on' : ''}`} aria-current={on() ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate(n.path); }}>
+                                  <Icon name={n.icon} size={17} strokeWidth={1.8} />
+                                  <span>{n.label}</span>
+                                  <Show when={n.key === 'tasks' && activeCount() > 0}><em class="nav-badge">{activeCount()}</em></Show>
+                                  <Show when={n.key === 'todos' && todoCount() > 0}><em class="nav-badge nav-badge-todo">{todoCount()}</em></Show>
+                                </a>
+                              );
+                            }}
+                          </For>
+                        </div>
+                      </Show>
+                    </div>
+                  );
+                }}
               </For>
             </nav>
             <div class="sidebar-spacer" />
@@ -328,7 +410,7 @@ export default function App() {
               <Icon name={UTIL_NAV.icon} size={16} strokeWidth={1.8} /><span>{UTIL_NAV.label}</span>
             </a>
             <div class="side-health" aria-label="系统状态">
-              <button type="button" class={`side-health-item ${runtimeOnline() ? 'is-ok' : 'is-off'}`} title={runtimeOnline() ? 'Runtime 在线' : 'Runtime 未连接'} onClick={() => { setNavOpen(false); navigate('/settings'); }}>
+              <button type="button" class={`side-health-item ${runtimeOnline() ? 'is-ok' : 'is-off'}`} title={runtimeOnline() ? 'Runtime 在线' : 'Runtime 未连接'} onClick={() => { setNavOpen(false); navigate('/settings?tab=runtime'); }}>
                 <span class="health-dot" />Runtime {runtimeOnline() ? '在线' : '离线'}
               </button>
             </div>
@@ -365,7 +447,7 @@ export default function App() {
                 <button type="button" class="ws-menu-new" onClick={() => { setGroupMenuOpen(false); setNavOpen(false); setNewGroupOpen(true); }}>
                   <span class="ws-new-plus">＋</span> 新建工作空间
                 </button>
-                <button type="button" class="ws-menu-new" onClick={() => { setGroupMenuOpen(false); setNavOpen(false); navigate('/settings'); }}>
+                <button type="button" class="ws-menu-new" onClick={() => { setGroupMenuOpen(false); setNavOpen(false); navigate('/settings?tab=workspace'); }}>
                   <Icon name="Settings" size={14} /> 工作空间设置（Logo / 前缀）
                 </button>
               </div>
@@ -443,7 +525,7 @@ export default function App() {
                   <ArtifactsView groupEpoch={groupEpoch()} navigate={navigate} activeGroup={activeGroup} />
                 </Match>
                 <Match when={parsed().name === 'agents'}>
-                  <SubAgentsView tick={renderTick} groupEpoch={groupEpoch()} navigate={navigate} toast={toast} activeGroup={activeGroup} />
+                  <AgentsView initialTab={parsed().initialTab} tick={renderTick} groupEpoch={groupEpoch()} navigate={navigate} toast={toast} activeGroup={activeGroup} />
                 </Match>
                 <Match when={parsed().name === 'tools'}>
                   <ToolsView tick={renderTick} groupEpoch={groupEpoch()} navigate={navigate} toast={toast} initialTab={parsed().initialTab} activeGroup={activeGroup} />
@@ -457,11 +539,14 @@ export default function App() {
                 <Match when={parsed().name === 'repos'}>
                   <ReposView tick={renderTick} groupEpoch={groupEpoch()} navigate={navigate} toast={toast} activeGroup={activeGroup} />
                 </Match>
-                <Match when={parsed().name === 'workflows'}>
-                  <WorkflowsView groupEpoch={groupEpoch()} navigate={navigate} toast={toast} />
-                </Match>
                 <Match when={parsed().name === 'sessions'}>
                   <SessionsView tick={renderTick} navigate={navigate} toast={toast} />
+                </Match>
+                <Match when={parsed().name === 'schedules'}>
+                  <SchedulesView tick={renderTick} navigate={navigate} toast={toast} />
+                </Match>
+                <Match when={parsed().name === 'schedule-editor'}>
+                  <ScheduleEditorView scheduleId={parsed().scheduleId} templateKey={parsed().templateKey} navigate={navigate} toast={toast} />
                 </Match>
                 <Match when={parsed().name === 'settings'}>
                   <SettingsView tick={renderTick} groupEpoch={groupEpoch()} navigate={navigate} toast={toast} activeGroup={activeGroup} initialTab={parsed().initialTab}

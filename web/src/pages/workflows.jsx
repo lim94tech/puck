@@ -373,8 +373,8 @@ export function WorkflowsView(props) {
   };
 
   return (
-    <div class="view workflows-view">
-      <PageHead title="工作流" desc="按工作类型编排阶段与门禁；改动只影响之后新建的任务。" />
+    <div class={props.embedded ? 'workflows-view' : 'view workflows-view'}>
+      <Show when={!props.embedded}><PageHead title="工作流" desc="按工作类型编排阶段与门禁；改动只影响之后新建的任务。" /></Show>
 
       <Show when={autoWf()}>
         <div class="card wf-auto-card wf-auto-strip">

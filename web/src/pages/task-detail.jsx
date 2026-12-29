@@ -439,6 +439,11 @@ export function TaskDetailView(props) {
               <span class={`task-wf task-wf-lg wf-${task().workflow || 'standard'}`} title={`工作流：${wfFull()}`}>
                 <Icon name="Workflow" size={13} />{wfShort()}
               </span>
+              <Show when={task().scheduleId || task().schedule_id}>
+                <button type="button" class="task-schedule-tag" title={`来自定时任务${task().scheduleName ? `：${task().scheduleName}` : ''}`} onClick={() => props.navigate?.('/schedules')}>
+                  <Icon name="CalendarClock" size={12} /> 定时任务{task().scheduleName ? ` · ${task().scheduleName}` : ''}
+                </button>
+              </Show>
               <Show when={outcomeMeta()}>
                 <span class={`task-outcome task-outcome-lg is-${outcomeMeta().tone}`} title={`诊断结论：${outcomeMeta().label}`}>
                   <Icon name={outcomeMeta().icon} size={12} />{outcomeMeta().label}
@@ -734,6 +739,13 @@ export function TaskDetailView(props) {
                 <ProjectPicker value={task().projectId || ''} projects={projects()} busy={projectBusy()} onPick={(id) => changeProject(id)} />
               </Show>
             </div></div>
+            <Show when={task().scheduleId || task().schedule_id}>
+              <div class="task-prop"><span>来源</span><div class="task-prop-value">
+                <button type="button" class="task-prop-link" title="由定时任务自动创建；点击查看定时任务" onClick={() => props.navigate?.('/schedules')}>
+                  <Icon name="CalendarClock" size={12} /> {task().scheduleName || '定时任务'}
+                </button>
+              </div></div>
+            </Show>
             <div class="task-prop"><span>发起人</span><span class="task-prop-text">{task().requester_name || '—'}</span></div>
             <div class="task-prop"><span>创建时间</span><span class="task-prop-text">{fmtDateTime(task().created_at)}</span></div>
             <div class="task-prop"><span>更新时间</span><span class="task-prop-text">{fmtRelative(task().updated_at)}</span></div>

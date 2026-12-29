@@ -18,7 +18,7 @@ fn parse_obj(v: Option<&Value>) -> Map<String, Value> {
 // Groups
 // ---------------------------------------------------------------------------
 pub fn list_groups(conn: &rusqlite::Connection) -> Vec<Value> {
-    q(conn, "SELECT g.*, (SELECT COUNT(*) FROM tasks t WHERE t.group_id=g.id) AS taskCount, (SELECT COUNT(*) FROM tasks t WHERE t.group_id=g.id AND t.status NOT IN ('done','cancelled','archived')) AS activeCount, (SELECT id FROM sessions s WHERE s.kind='main' AND s.group_id=g.id AND s.status='active' ORDER BY s.created_at DESC LIMIT 1) AS mainSessionId FROM groups g ORDER BY g.created_at, g.name", &[])
+    q(conn, "SELECT g.*, (SELECT COUNT(*) FROM tasks t WHERE t.group_id=g.id AND COALESCE(t.schedule_id,'')='') AS taskCount, (SELECT COUNT(*) FROM tasks t WHERE t.group_id=g.id AND COALESCE(t.schedule_id,'')='' AND t.status NOT IN ('done','cancelled','archived')) AS activeCount, (SELECT id FROM sessions s WHERE s.kind='main' AND s.group_id=g.id AND s.status='active' ORDER BY s.created_at DESC LIMIT 1) AS mainSessionId FROM groups g ORDER BY g.created_at, g.name", &[])
         .into_iter().map(decorate_group).collect()
 }
 

@@ -326,6 +326,54 @@ pub fn holiday_dates(conn: &Connection) -> HashSet<String> {
     out
 }
 
+/// State Council make-up workdays (调休补班, normally weekends) from the global calendar.
+pub fn workday_overrides(conn: &Connection) -> HashSet<String> {
+    let mut out: HashSet<String> = HashSet::new();
+    for r in q(conn, "SELECT workdays FROM holiday_calendar", &[]) {
+        for d in s(&r, "workdays").split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()) {
+            out.insert(d);
+        }
+    }
+    out
+}
+
+/// `YYYY-MM-DD HH:MM` in Asia/Shanghai for an epoch-ms timestamp.
+pub fn shanghai_datetime(at_ms: i64) -> String {
+    let local = at_ms.saturating_add(8 * 3600 * 1000);
+    let days = local.div_euclid(86_400_000);
+    let minute = local.rem_euclid(86_400_000) / 60_000;
+    let (y, m, d) = civil_from_days(days);
+    format!("{:04}-{:02}-{:02} {:02}:{:02}", y, m, d, minute / 60, minute % 60)
+}
+
+/// `YYYY-MM-DDTHH:MM:SS+08:00` in Asia/Shanghai for an epoch-ms timestamp.
+pub fn shanghai_rfc3339(at_ms: i64) -> String {
+    let local = at_ms.saturating_add(8 * 3600 * 1000);
+    let days = local.div_euclid(86_400_000);
+    let sec = local.rem_euclid(86_400_000) / 1000;
+    let (y, m, d) = civil_from_days(days);
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}+08:00", y, m, d, sec / 3600, (sec % 3600) / 60, sec % 60)
+}
+
+/// Epoch ms for a Beijing wall-clock date (`YYYY-MM-DD`) + minute-of-day.
+pub fn shanghai_local_ms(date: &str, minute_of_day: u16) -> Option<i64> {
+    if !valid_date(date) { return None; }
+    let y: i64 = date[0..4].parse().ok()?;
+    let m: i64 = date[5..7].parse().ok()?;
+    let d: i64 = date[8..10].parse().ok()?;
+    Some(days_from_civil(y, m, d) * 86_400_000 + (minute_of_day as i64) * 60_000 - 8 * 3_600_000)
+}
+
+/// Shift a `YYYY-MM-DD` date by whole days.
+pub fn shanghai_date_add_days(date: &str, delta: i64) -> Option<String> {
+    if !valid_date(date) { return None; }
+    let y: i64 = date[0..4].parse().ok()?;
+    let m: i64 = date[5..7].parse().ok()?;
+    let d: i64 = date[8..10].parse().ok()?;
+    let (y, m, d) = civil_from_days(days_from_civil(y, m, d) + delta);
+    Some(format!("{:04}-{:02}-{:02}", y, m, d))
+}
+
 /// Default estimated model prices: USD per 1M tokens for tokens not covered by a more
 /// specific row. Stored as `*` rows (one per executor) so they show up in the editor.
 pub fn seed_default_prices(conn: &Connection) {
@@ -691,7 +739,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated_at INTEGER NOT NULL, delivered_at INTEGER, signed_at INTEGER,
   revision INTEGER NOT NULL DEFAULT 0, review_round INTEGER NOT NULL DEFAULT 0, test_round INTEGER NOT NULL DEFAULT 0,
   builder_summary TEXT, review_summary TEXT, test_summary TEXT, post_script TEXT,
-  group_id TEXT, repo_ids TEXT, repo_dir_map TEXT
+  group_id TEXT, repo_ids TEXT, repo_dir_map TEXT, schedule_id TEXT, schedule_run_id TEXT
 );
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL, task_id TEXT, role TEXT, lineage_id TEXT,
@@ -778,7 +826,7 @@ CREATE TABLE IF NOT EXISTS model_prices (
   source TEXT DEFAULT 'manual', updated_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS holiday_calendar (
-  year INTEGER PRIMARY KEY, dates TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', fetched_at INTEGER NOT NULL DEFAULT 0
+  year INTEGER PRIMARY KEY, dates TEXT NOT NULL DEFAULT '', workdays TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', fetched_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS feedback (
   id TEXT PRIMARY KEY, group_id TEXT, title TEXT, detail TEXT, category TEXT DEFAULT 'idea', page TEXT,
@@ -837,6 +885,50 @@ CREATE TABLE IF NOT EXISTS verify_runs (
   started_at INTEGER NOT NULL, ended_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_verify_runs_task ON verify_runs(task_id, started_at);
+CREATE TABLE IF NOT EXISTS schedules (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  preset TEXT NOT NULL DEFAULT 'custom',
+  mode TEXT NOT NULL DEFAULT 'task',
+  rule_kind TEXT NOT NULL DEFAULT 'daily',
+  time_of_day TEXT NOT NULL DEFAULT '09:00',
+  weekday INTEGER,
+  cron_expr TEXT NOT NULL DEFAULT '',
+  timezone TEXT NOT NULL DEFAULT 'Asia/Shanghai',
+  group_id TEXT NOT NULL DEFAULT 'default',
+  project_id TEXT NOT NULL DEFAULT '',
+  workflow TEXT NOT NULL DEFAULT 'answer',
+  prompt TEXT NOT NULL DEFAULT '',
+  output_template TEXT NOT NULL DEFAULT '',
+  title_template TEXT NOT NULL DEFAULT '',
+  options TEXT NOT NULL DEFAULT '{}',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  next_run_at INTEGER,
+  last_run_at INTEGER,
+  last_status TEXT NOT NULL DEFAULT '',
+  last_error TEXT NOT NULL DEFAULT '',
+  run_count INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_schedules_enabled ON schedules(enabled, next_run_at);
+CREATE TABLE IF NOT EXISTS schedule_runs (
+  id TEXT PRIMARY KEY,
+  schedule_id TEXT NOT NULL,
+  scheduled_for INTEGER NOT NULL,
+  trigger TEXT NOT NULL DEFAULT 'auto',
+  status TEXT NOT NULL DEFAULT 'running',
+  task_id TEXT,
+  error TEXT,
+  result TEXT,
+  started_at INTEGER NOT NULL,
+  finished_at INTEGER,
+  UNIQUE(schedule_id, scheduled_for)
+);
+CREATE INDEX IF NOT EXISTS idx_schedule_runs_schedule ON schedule_runs(schedule_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_schedule_runs_task ON schedule_runs(task_id);
+CREATE INDEX IF NOT EXISTS idx_schedule_runs_status ON schedule_runs(status, started_at);
 "#).ok();
     add_col(conn, "skills", "files", "files TEXT NOT NULL DEFAULT '[]'");
     add_col(conn, "tasks", "group_id", "group_id TEXT");
@@ -931,6 +1023,14 @@ CREATE INDEX IF NOT EXISTS idx_verify_runs_task ON verify_runs(task_id, started_
     add_col(conn, "feedback", "task_group_id", "task_group_id TEXT");
     add_col(conn, "feedback", "reporter_id", "reporter_id TEXT");
     add_col(conn, "feedback", "reporter_name", "reporter_name TEXT");
+    // Scheduled tasks: a task created by a schedule keeps the schedule/run ids for origin
+    // display and audit. A run snapshot also lives in `schedule_runs`.
+    add_col(conn, "tasks", "schedule_id", "schedule_id TEXT");
+    add_col(conn, "tasks", "schedule_run_id", "schedule_run_id TEXT");
+    // Chinese workday calendar: `workdays` holds State Council make-up workdays (调休补班),
+    // needed by the "last workday of week" / "every workday" schedule rules.
+    add_col(conn, "holiday_calendar", "workdays", "workdays TEXT NOT NULL DEFAULT ''");
+    let _ = conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_tasks_schedule ON tasks(schedule_id);");
 }
 
 // ---------------------------------------------------------------------------

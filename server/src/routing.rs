@@ -135,7 +135,7 @@ pub fn title_from_prompt(prompt: &str) -> String {
 pub fn refresh_main_context(state: &AppState, gid: &str) -> Value {
     let conn = state.db.lock().unwrap();
     let main = ensure_main_session(&conn, &state.cfg, gid);
-    let task_rows = q(&conn, "SELECT code, title FROM tasks WHERE group_id=? AND status NOT IN ('done','cancelled','archived') ORDER BY updated_at DESC LIMIT 50", &[&gid]);
+    let task_rows = q(&conn, "SELECT code, title FROM tasks WHERE group_id=? AND COALESCE(schedule_id,'')='' AND status NOT IN ('done','cancelled','archived') ORDER BY updated_at DESC LIMIT 50", &[&gid]);
     let used = 160 + task_rows.iter().map(|t| 24 + (chars_len(&s(t, "title")) as i64) / 2).sum::<i64>();
     let window = 128000i64;
     let pct = ((used as f64 / window as f64) * 10000.0).round() / 100.0;
@@ -190,11 +190,21 @@ pub fn create_task(
     for r in &repos { dir_map.insert(s(r, "id"), json!(repo_dir_name(r, &mut used))); }
     let repo_ids_json = if repos.is_empty() { None } else { Some(json!(repos.iter().map(|r| s(r, "id")).collect::<Vec<_>>()).to_string()) };
     let dir_map_json = if repos.is_empty() { None } else { Some(Value::Object(dir_map).to_string()) };
-    let ai_title = title.and_then(|t| crate::titles::clean_title(t)).filter(|t| !crate::titles::title_matches_raw(t, prompt));
+    // A scheduled task's title comes from its explicit title template (and intentionally
+    // appears in the rendered prompt/template), so the "title must not echo the prompt"
+    // guard does not apply to `source == "schedule"`.
+    let ai_title = title.and_then(|t| crate::titles::clean_title(t)).filter(|t| source == "schedule" || !crate::titles::title_matches_raw(t, prompt));
     let title_is_ai = ai_title.is_some();
     let title_clean = ai_title.unwrap_or_else(|| title_from_prompt(prompt));
     let repo_id_list: Vec<String> = repos.iter().map(|r| s(r, "id")).collect();
-    let (resolved_project, project_source) = crate::projects::resolve_project_heuristic(conn, gid, prompt, &repo_id_list, project_id);
+    // Scheduled tasks are not user-authored prompts: unless the schedule explicitly names a
+    // project, never infer one from prompt keywords (a news digest mentioning a project name
+    // must not be auto-attached to it).
+    let (resolved_project, project_source) = if source == "schedule" && project_id.map(|x| x.trim().is_empty()).unwrap_or(true) {
+        (None, String::new())
+    } else {
+        crate::projects::resolve_project_heuristic(conn, gid, prompt, &repo_id_list, project_id)
+    };
     let wf = crate::workflows::resolve_workflow_for_task(conn, gid, workflow, prompt);
     let wf_snapshot = crate::workflows::snapshot_for_new_task(conn, cfg, gid, &wf);
     let _ = conn.execute(
@@ -213,7 +223,8 @@ pub fn create_task(
             add_event(conn, &id, "project_classified", &format!("任务归属项目：{}（{}）", s(p, "name"), match project_source.as_str() { "explicit" => "手动选择", "repo" => "按代码库识别", _ => "按描述识别" }), Some(json!({"projectId": s(p, "id"), "project": s(p, "name"), "source": project_source, "e2eMode": s(p, "e2eMode")})));
         }
     } else {
-        let _ = conn.execute("UPDATE tasks SET project_source='pending' WHERE id=? AND (project_source IS NULL OR project_source='')", &[&id]);
+        let pending = if source == "schedule" { "unassigned" } else { "pending" };
+        let _ = conn.execute("UPDATE tasks SET project_source=? WHERE id=? AND (project_source IS NULL OR project_source='')", rusqlite::params![pending, &id]);
     }
     get_task(conn, &id).unwrap_or(Value::Null)
 }
@@ -269,7 +280,7 @@ pub fn reopen_done_task(state: &AppState, conn: &rusqlite::Connection, task: &Va
     Ok(get_task(conn, &task_id(&fresh)).unwrap_or(Value::Null))
 }
 
-fn complete_signoff(conn: &rusqlite::Connection, tid: &str, event_text: &str, meta: Option<Value>, expected_delivery_at: Option<i64>) -> Result<Value, String> {
+pub(crate) fn complete_signoff(conn: &rusqlite::Connection, tid: &str, event_text: &str, meta: Option<Value>, expected_delivery_at: Option<i64>) -> Result<Value, String> {
     let ts = now_ms();
     let changed = if let Some(expected) = expected_delivery_at {
         conn.execute(

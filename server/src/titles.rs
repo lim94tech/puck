@@ -316,6 +316,9 @@ fn snapshot(state: &AppState, task_id: &str) -> Option<TitleSnapshot> {
 /// applied change, or None if skipped / unchanged / the model failed.
 pub async fn refresh_task_title(state: &AppState, task_id: &str, trigger: &str, force: bool) -> Option<Value> {
     let snap = match snapshot(state, task_id) { Some(x) => x, None => return None };
+    // Scheduled tasks keep the title rendered from their schedule's title template (e.g.
+    // "AI 行业资讯日报 · 2026-12-30"); never rewrite it from progress.
+    if s(&snap.task, "title_source") == "schedule" || !s(&snap.task, "schedule_id").is_empty() { return None; }
     let status = s(&snap.task, "status");
     if status == "cancelled" && !force { return None; }
     if !force && snap.title_sig == snap.sig { return None; }

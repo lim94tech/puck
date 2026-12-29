@@ -731,6 +731,7 @@ export function CapabilitiesView(props) {
   const [tab, setTab] = createSignal(validTab);
   // keep the active tab in the URL so refresh / sharing keeps context
   createEffect(() => {
+    if (props.embedded) return; // 嵌入「智能体」页时由外层统一管理 URL（/agents?tab=…）
     const key = tab();
     if (typeof window === 'undefined') return;
     const base = sec().base;
@@ -1702,9 +1703,9 @@ export function CapabilitiesView(props) {
   };
 
   return (
-    <div class="view capabilities-view">
+    <div class={props.embedded ? 'capabilities-view' : 'view capabilities-view'}>
       <Show when={data()} fallback={api.loading() ? <Spinner /> : <ErrorBox message={api.error()} onRetry={api.refetch} />}>
-        <PageHead title={sec().title} desc={sec().desc} />
+        <Show when={!props.embedded}><PageHead title={sec().title} desc={sec().desc} /></Show>
 
         <Show when={allowedTabs().length > 1}>
           <div class="tabs cap-tabs" role="tablist" aria-label="工具与技能分类">

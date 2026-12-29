@@ -20,6 +20,7 @@ mod state;
 mod titles;
 mod storage;
 mod holidays;
+mod schedules;
 
 use axum::{
     body::Body,
@@ -165,6 +166,10 @@ fn task_card(conn: &rusqlite::Connection, t: &Value) -> Value {
     let workspace_compacted_at = t.get("workspace_compacted_at").cloned().unwrap_or(Value::Null);
     let workspace_freed_bytes = t.get("workspace_freed_bytes").cloned().unwrap_or(json!(0));
     let workspace_compact_skip_reason = get_value_str(&t, "workspace_compact_skip_reason").to_string();
+    let schedule_id = get_value_str(&t, "schedule_id").to_string();
+    let schedule_name = if schedule_id.is_empty() { String::new() } else {
+        q1(conn, "SELECT name FROM schedules WHERE id=?", &[&schedule_id]).map(|r| get_value_str(&r, "name").to_string()).unwrap_or_default()
+    };
     if let Some(o) = t.as_object_mut() {
         o.insert("statusLabel".into(), json!(label));
         o.insert("projectId".into(), project_id_val);
@@ -185,6 +190,8 @@ fn task_card(conn: &rusqlite::Connection, t: &Value) -> Value {
         o.insert("workspaceCompactedAt".into(), workspace_compacted_at);
         o.insert("workspaceFreedBytes".into(), workspace_freed_bytes);
         o.insert("workspaceCompactSkipReason".into(), json!(workspace_compact_skip_reason));
+        o.insert("scheduleId".into(), json!(schedule_id));
+        o.insert("scheduleName".into(), json!(schedule_name));
         o.insert("deliverables".into(), json!(deliverables)); o.insert("verifications".into(), json!(verifications));
         o.insert("activeRun".into(), active_run.unwrap_or(Value::Null));
     }
@@ -198,7 +205,7 @@ fn todo_question_kind_label(kind: &str) -> &'static str {
 /// Aggregate tasks that need a human: awaiting signoff, needs_input (with the actual open
 /// questions + options), failed tasks, and anything with an open decision request.
 fn build_todos(conn: &rusqlite::Connection, gid: &str) -> Value {
-    let rows = q(conn, "SELECT * FROM tasks WHERE group_id=? AND status!='archived' AND (status IN ('needs_input','awaiting_signoff','failed') OR (status NOT IN ('cancelled','done') AND EXISTS (SELECT 1 FROM decision_requests d WHERE d.task_id=tasks.id AND d.status='open'))) ORDER BY CASE status WHEN 'needs_input' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END, updated_at DESC", &[&gid]);
+    let rows = q(conn, "SELECT * FROM tasks WHERE group_id=? AND COALESCE(schedule_id,'')='' AND status!='archived' AND (status IN ('needs_input','awaiting_signoff','failed') OR (status NOT IN ('cancelled','done') AND EXISTS (SELECT 1 FROM decision_requests d WHERE d.task_id=tasks.id AND d.status='open'))) ORDER BY CASE status WHEN 'needs_input' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END, updated_at DESC", &[&gid]);
     let mut todos: Vec<Value> = vec![];
     let (mut n_input, mut n_signoff, mut n_failed) = (0i64, 0i64, 0i64);
     for t in rows {
@@ -379,7 +386,9 @@ async fn api_health(State(state): State<Arc<AppState>>) -> Json<Value> { let con
 async fn api_overview(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>) -> Json<Value> {
     let gid = active_gid(&state, &qp);
     let conn = state.db.lock().unwrap();
-    let rows: Vec<Value> = if gid == "all" { q(&conn, "SELECT * FROM tasks ORDER BY CASE status WHEN 'building' THEN 1 WHEN 'reviewing' THEN 2 WHEN 'testing' THEN 3 WHEN 'queued' THEN 4 WHEN 'needs_input' THEN 5 WHEN 'awaiting_signoff' THEN 6 WHEN 'failed' THEN 7 WHEN 'done' THEN 8 WHEN 'archived' THEN 9 ELSE 10 END, updated_at DESC", &[]) } else { q(&conn, "SELECT * FROM tasks WHERE group_id=? ORDER BY CASE status WHEN 'building' THEN 1 WHEN 'reviewing' THEN 2 WHEN 'testing' THEN 3 WHEN 'queued' THEN 4 WHEN 'needs_input' THEN 5 WHEN 'awaiting_signoff' THEN 6 WHEN 'failed' THEN 7 WHEN 'done' THEN 8 WHEN 'archived' THEN 9 ELSE 10 END, updated_at DESC", &[&gid]) };
+    // Scheduled executions are execution records under 定时任务, never task cards: exclude
+    // them from dashboard counts/lists/activity and other task-facing views.
+    let rows: Vec<Value> = if gid == "all" { q(&conn, "SELECT * FROM tasks WHERE COALESCE(schedule_id,'')='' ORDER BY CASE status WHEN 'building' THEN 1 WHEN 'reviewing' THEN 2 WHEN 'testing' THEN 3 WHEN 'queued' THEN 4 WHEN 'needs_input' THEN 5 WHEN 'awaiting_signoff' THEN 6 WHEN 'failed' THEN 7 WHEN 'done' THEN 8 WHEN 'archived' THEN 9 ELSE 10 END, updated_at DESC", &[]) } else { q(&conn, "SELECT * FROM tasks WHERE group_id=? AND COALESCE(schedule_id,'')='' ORDER BY CASE status WHEN 'building' THEN 1 WHEN 'reviewing' THEN 2 WHEN 'testing' THEN 3 WHEN 'queued' THEN 4 WHEN 'needs_input' THEN 5 WHEN 'awaiting_signoff' THEN 6 WHEN 'failed' THEN 7 WHEN 'done' THEN 8 WHEN 'archived' THEN 9 ELSE 10 END, updated_at DESC", &[&gid]) };
     let mut counts = json!({"total": 0, "active": 0, "awaiting_signoff": 0, "done": 0, "failed": 0, "needs_input": 0, "todo": 0, "archived": 0});
     for t in &rows {
         let st = get_value_str(t, "status");
@@ -394,12 +403,12 @@ async fn api_overview(State(state): State<Arc<AppState>>, Query(qp): Query<HashM
     }
     let tasks: Vec<Value> = rows.iter().take(8).map(|t| task_card(&conn, t)).collect();
     let activity = if gid == "all" {
-        q(&conn, "SELECT e.*, t.code AS task_code, t.title AS task_title FROM events e LEFT JOIN tasks t ON t.id=e.task_id ORDER BY e.id DESC LIMIT 14", &[])
+        q(&conn, "SELECT e.*, t.code AS task_code, t.title AS task_title FROM events e LEFT JOIN tasks t ON t.id=e.task_id WHERE t.id IS NULL OR COALESCE(t.schedule_id,'')='' ORDER BY e.id DESC LIMIT 14", &[])
     } else {
-        q(&conn, "SELECT e.*, t.code AS task_code, t.title AS task_title FROM events e JOIN tasks t ON t.id=e.task_id WHERE t.group_id=? ORDER BY e.id DESC LIMIT 14", &[&gid])
+        q(&conn, "SELECT e.*, t.code AS task_code, t.title AS task_title FROM events e JOIN tasks t ON t.id=e.task_id WHERE t.group_id=? AND COALESCE(t.schedule_id,'')='' ORDER BY e.id DESC LIMIT 14", &[&gid])
     };
-    let sessions = q(&conn, "SELECT s.* FROM sessions s LEFT JOIN tasks t ON t.id=s.task_id WHERE t.group_id=? OR (s.kind='main' AND (s.group_id=? OR (s.group_id IS NULL AND ?='default'))) ORDER BY s.created_at DESC", &[&gid, &gid, &gid]);
-    let handoffs = q(&conn, "SELECT h.* FROM handoffs h LEFT JOIN tasks t ON t.id=h.task_id WHERE COALESCE(h.group_id, t.group_id, 'default')=? ORDER BY h.created_at DESC LIMIT 8", &[&gid]);
+    let sessions = q(&conn, "SELECT s.* FROM sessions s LEFT JOIN tasks t ON t.id=s.task_id WHERE (t.group_id=? OR (s.kind='main' AND (s.group_id=? OR (s.group_id IS NULL AND ?='default')))) AND (s.kind='main' OR COALESCE(t.schedule_id,'')='') ORDER BY s.created_at DESC", &[&gid, &gid, &gid]);
+    let handoffs = q(&conn, "SELECT h.* FROM handoffs h LEFT JOIN tasks t ON t.id=h.task_id WHERE COALESCE(h.group_id, t.group_id, 'default')=? AND (t.id IS NULL OR COALESCE(t.schedule_id,'')='') ORDER BY h.created_at DESC LIMIT 8", &[&gid]);
     let total_runs = if gid == "all" { q1(&conn, "SELECT COUNT(*) AS n FROM runs", &[]) } else { q1(&conn, "SELECT COUNT(*) AS n FROM runs r JOIN tasks t ON t.id=r.task_id WHERE t.group_id=?", &[&gid]) }.and_then(|r| r.get("n").and_then(|v| v.as_i64())).unwrap_or(0);
     let run_rows: Vec<Value> = if gid == "all" { q(&conn, "SELECT r.*, t.code AS task_code, t.title AS task_title, t.status AS task_status FROM runs r JOIN tasks t ON t.id=r.task_id ORDER BY r.started_at DESC", &[]) } else { q(&conn, "SELECT r.*, t.code AS task_code, t.title AS task_title, t.status AS task_status FROM runs r JOIN tasks t ON t.id=r.task_id WHERE t.group_id=? ORDER BY r.started_at DESC", &[&gid]) };
     let usage = usage_overview(&run_rows);
@@ -910,14 +919,53 @@ async fn api_holidays_refresh(State(state): State<Arc<AppState>>) -> Json<Value>
     Json(holidays::refresh(state.as_ref()).await)
 }
 
+// ---------------------------------------------------------------------------
+// Scheduled tasks (定时任务)
+// ---------------------------------------------------------------------------
+async fn api_schedules(State(state): State<Arc<AppState>>) -> Json<Value> {
+    Json(schedules::list_payload(&state))
+}
+
+async fn api_schedule_create(State(state): State<Arc<AppState>>, Json(body): Json<Value>) -> ApiResult {
+    let v = schedules::create_schedule(&state, &body).map_err(ApiError::bad)?;
+    Ok(Json(json!({"schedule": v})))
+}
+
+async fn api_schedule_update(State(state): State<Arc<AppState>>, Path(id): Path<String>, Json(body): Json<Value>) -> ApiResult {
+    let v = schedules::update_schedule(&state, &id, &body).map_err(ApiError::bad)?;
+    Ok(Json(json!({"schedule": v})))
+}
+
+async fn api_schedule_delete(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> ApiResult {
+    schedules::delete_schedule(&state, &id).map_err(ApiError::bad)?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn api_schedule_run(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> ApiResult {
+    let v = schedules::run_schedule_now(&state, &id).await.map_err(ApiError::bad)?;
+    Ok(Json(v))
+}
+
+async fn api_schedule_runs(State(state): State<Arc<AppState>>, Path(id): Path<String>, Query(qp): Query<HashMap<String, String>>) -> ApiResult {
+    let limit = qp.get("limit").and_then(|v| v.parse::<usize>().ok()).unwrap_or(30).clamp(1, 100);
+    let offset = qp.get("offset").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    let status = qp.get("status").map(|v| v.as_str()).unwrap_or("");
+    schedules::runs_payload(&state, &id, limit, offset, status).map_err(ApiError::bad).map(Json)
+}
+
+async fn api_schedule_preview(State(state): State<Arc<AppState>>, Json(body): Json<Value>) -> ApiResult {
+    let v = schedules::preview(&state, &body).await.map_err(ApiError::bad)?;
+    Ok(Json(v))
+}
+
 
 async fn api_artifacts(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>) -> Json<Value> {
     let gid = active_gid(&state, &qp);
     let conn = state.db.lock().unwrap();
     let rows = if gid == "all" {
-        q(&conn, "SELECT a.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_name AS requester_name, t.group_id AS task_group_id FROM artifacts a JOIN tasks t ON t.id=a.task_id ORDER BY a.created_at DESC", &[])
+        q(&conn, "SELECT a.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_name AS requester_name, t.group_id AS task_group_id FROM artifacts a JOIN tasks t ON t.id=a.task_id WHERE COALESCE(t.schedule_id,'')='' ORDER BY a.created_at DESC", &[])
     } else {
-        q(&conn, "SELECT a.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_name AS requester_name, t.group_id AS task_group_id FROM artifacts a JOIN tasks t ON t.id=a.task_id WHERE COALESCE(t.group_id,'default')=? ORDER BY a.created_at DESC", &[&gid])
+        q(&conn, "SELECT a.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_name AS requester_name, t.group_id AS task_group_id FROM artifacts a JOIN tasks t ON t.id=a.task_id WHERE COALESCE(t.group_id,'default')=? AND COALESCE(t.schedule_id,'')='' ORDER BY a.created_at DESC", &[&gid])
     };
     let base = state.cfg.public_base_url.trim_end_matches('/').to_string();
     let items: Vec<Value> = rows.into_iter().map(|a| {
@@ -1093,7 +1141,7 @@ async fn api_usage(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<
     let task = qp.get("task").cloned().unwrap_or_default();
     let from_v: Option<i64> = qp.get("from").and_then(|s| s.parse().ok());
     let to_v: Option<i64> = qp.get("to").and_then(|s| s.parse().ok());
-    let mut sql = String::from("SELECT r.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_id AS requester_id, t.requester_name AS requester_name, t.group_id AS task_group_id FROM runs r JOIN tasks t ON t.id=r.task_id WHERE 1=1");
+    let mut sql = String::from("SELECT r.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_id AS requester_id, t.requester_name AS requester_name, t.group_id AS task_group_id, t.schedule_id AS schedule_id, COALESCE(sc.name,'') AS schedule_name FROM runs r JOIN tasks t ON t.id=r.task_id LEFT JOIN schedules sc ON sc.id=t.schedule_id WHERE 1=1");
     let gid_bind: Option<String> = if gid == "all" { None } else { Some(gid.clone()) };
     let role_bind: Option<String> = if role.is_empty() { None } else { Some(role.clone()) };
     let exec_bind: Option<String> = if executor.is_empty() { None } else { Some(executor.clone()) };
@@ -1166,10 +1214,20 @@ async fn api_usage(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<
         if let Some(o) = u.as_object_mut() {
             o.insert("task_id".into(), json!(k));
             if let Some(f) = first {
-                o.insert("code".into(), json!(get_value_str(f, "task_code")));
-                o.insert("title".into(), json!(get_value_str(f, "task_title")));
-                o.insert("status".into(), json!(get_value_str(f, "task_status")));
-                o.insert("requester_name".into(), json!(get_value_str(f, "requester_name")));
+                if !get_value_str(f, "schedule_id").is_empty() {
+                    // Scheduled runs are execution records, not task cards: display the
+                    // schedule name instead of the hidden internal task code.
+                    let sname = get_value_str(f, "schedule_name");
+                    o.insert("code".into(), json!("定时任务"));
+                    o.insert("title".into(), json!(if sname.is_empty() { "定时任务执行".to_string() } else { sname.to_string() }));
+                    o.insert("status".into(), json!("scheduled"));
+                    o.insert("isSchedule".into(), json!(true));
+                } else {
+                    o.insert("code".into(), json!(get_value_str(f, "task_code")));
+                    o.insert("title".into(), json!(get_value_str(f, "task_title")));
+                    o.insert("status".into(), json!(get_value_str(f, "task_status")));
+                    o.insert("requester_name".into(), json!(get_value_str(f, "requester_name")));
+                }
             }
         }
         u
@@ -1177,7 +1235,7 @@ async fn api_usage(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<
     by_task.sort_by(|a, b| b.get("totalTokens").and_then(|v| v.as_i64()).unwrap_or(0).cmp(&a.get("totalTokens").and_then(|v| v.as_i64()).unwrap_or(0)));
 
     // options for filters (whole group, not restricted by current filters)
-    let opt_tasks: Vec<Value> = if gid == "all" { q(&conn, "SELECT code, title, status, requester_id, requester_name FROM tasks ORDER BY created_at DESC LIMIT 200", &[]) } else { q(&conn, "SELECT code, title, status, requester_id, requester_name FROM tasks WHERE group_id=? ORDER BY created_at DESC LIMIT 200", &[&gid]) };
+    let opt_tasks: Vec<Value> = if gid == "all" { q(&conn, "SELECT code, title, status, requester_id, requester_name FROM tasks WHERE COALESCE(schedule_id,'')='' ORDER BY created_at DESC LIMIT 200", &[]) } else { q(&conn, "SELECT code, title, status, requester_id, requester_name FROM tasks WHERE group_id=? AND COALESCE(schedule_id,'')='' ORDER BY created_at DESC LIMIT 200", &[&gid]) };
     let mut requesters: Vec<(String, String)> = vec![];
     for t in &opt_tasks { let rid = get_value_str(t, "requester_id").to_string(); let rn = get_value_str(t, "requester_name").to_string(); if requesters.iter().all(|(id, _)| id != &rid) { requesters.push((rid, rn)); } }
     let fallback = state.cfg.owner_name.as_str();
@@ -1222,23 +1280,23 @@ async fn api_tasks(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<
     let include_archived = archived_only || truthy("includeArchived") || truthy("include_archived");
     let order = "ORDER BY CASE status WHEN 'building' THEN 1 WHEN 'reviewing' THEN 2 WHEN 'testing' THEN 3 WHEN 'queued' THEN 4 WHEN 'needs_input' THEN 5 WHEN 'awaiting_signoff' THEN 6 WHEN 'failed' THEN 7 WHEN 'done' THEN 8 WHEN 'archived' THEN 9 ELSE 10 END, updated_at DESC";
     let archived_count: usize = if gid == "all" {
-        q1(&conn, "SELECT COUNT(*) AS n FROM tasks WHERE status='archived'", &[]).and_then(|r| r.get("n").and_then(|v| v.as_i64())).unwrap_or(0) as usize
+        q1(&conn, "SELECT COUNT(*) AS n FROM tasks WHERE status='archived' AND COALESCE(schedule_id,'')=''", &[]).and_then(|r| r.get("n").and_then(|v| v.as_i64())).unwrap_or(0) as usize
     } else {
-        q1(&conn, "SELECT COUNT(*) AS n FROM tasks WHERE group_id=? AND status='archived'", &[&gid]).and_then(|r| r.get("n").and_then(|v| v.as_i64())).unwrap_or(0) as usize
+        q1(&conn, "SELECT COUNT(*) AS n FROM tasks WHERE group_id=? AND status='archived' AND COALESCE(schedule_id,'')=''", &[&gid]).and_then(|r| r.get("n").and_then(|v| v.as_i64())).unwrap_or(0) as usize
     };
     let rows: Vec<Value> = if archived_only {
         if gid == "all" {
-            q(&conn, &format!("SELECT * FROM tasks WHERE status='archived' {}", order), &[])
+            q(&conn, &format!("SELECT * FROM tasks WHERE status='archived' AND COALESCE(schedule_id,'')='' {}", order), &[])
         } else {
-            q(&conn, &format!("SELECT * FROM tasks WHERE group_id=? AND status='archived' {}", order), &[&gid])
+            q(&conn, &format!("SELECT * FROM tasks WHERE group_id=? AND status='archived' AND COALESCE(schedule_id,'')='' {}", order), &[&gid])
         }
     } else if include_archived {
-        if gid == "all" { q(&conn, &format!("SELECT * FROM tasks {}", order), &[]) }
-        else { q(&conn, &format!("SELECT * FROM tasks WHERE group_id=? {}", order), &[&gid]) }
+        if gid == "all" { q(&conn, &format!("SELECT * FROM tasks WHERE COALESCE(schedule_id,'')='' {}", order), &[]) }
+        else { q(&conn, &format!("SELECT * FROM tasks WHERE group_id=? AND COALESCE(schedule_id,'')='' {}", order), &[&gid]) }
     } else if gid == "all" {
-        q(&conn, &format!("SELECT * FROM tasks WHERE status!='archived' {}", order), &[])
+        q(&conn, &format!("SELECT * FROM tasks WHERE status!='archived' AND COALESCE(schedule_id,'')='' {}", order), &[])
     } else {
-        q(&conn, &format!("SELECT * FROM tasks WHERE group_id=? AND status!='archived' {}", order), &[&gid])
+        q(&conn, &format!("SELECT * FROM tasks WHERE group_id=? AND status!='archived' AND COALESCE(schedule_id,'')='' {}", order), &[&gid])
     };
     let tasks: Vec<Value> = rows.iter().map(|t| task_card(&conn, t)).collect();
     let count = |f: fn(&str) -> bool| rows.iter().filter(|t| f(get_value_str(t, "status"))).count();
@@ -1774,9 +1832,9 @@ async fn api_trace(State(state): State<Arc<AppState>>, Path(id): Path<String>, Q
 
 async fn api_sessions(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>) -> Json<Value> {
     let gid = active_gid(&state, &qp); let conn = state.db.lock().unwrap();
-    let sessions: Vec<Value> = if gid == "all" { q(&conn, "SELECT s.*, t.code AS task_code, t.title AS task_title FROM sessions s LEFT JOIN tasks t ON t.id=s.task_id ORDER BY s.created_at DESC", &[]) } else { q(&conn, "SELECT s.*, t.code AS task_code, t.title AS task_title FROM sessions s LEFT JOIN tasks t ON t.id=s.task_id WHERE s.kind='main' OR t.group_id=? ORDER BY s.created_at DESC", &[&gid]) };
-    let handoffs = if gid == "all" { q(&conn, "SELECT h.*, t.code AS task_code FROM handoffs h LEFT JOIN tasks t ON t.id=h.task_id ORDER BY h.created_at DESC LIMIT 40", &[]) } else { q(&conn, "SELECT h.*, t.code AS task_code FROM handoffs h LEFT JOIN tasks t ON t.id=h.task_id WHERE COALESCE(h.group_id, t.group_id, 'default')=? ORDER BY h.created_at DESC LIMIT 40", &[&gid]) };
-    let runs = if gid == "all" { q(&conn, "SELECT id, task_id, role, status, context_pct, started_at, ended_at FROM runs ORDER BY started_at DESC LIMIT 60", &[]) } else { q(&conn, "SELECT r.id, r.task_id, r.role, r.status, r.context_pct, r.started_at, r.ended_at FROM runs r JOIN tasks t ON t.id=r.task_id WHERE t.group_id=? ORDER BY r.started_at DESC LIMIT 60", &[&gid]) };
+    let sessions: Vec<Value> = if gid == "all" { q(&conn, "SELECT s.*, t.code AS task_code, t.title AS task_title FROM sessions s LEFT JOIN tasks t ON t.id=s.task_id WHERE t.id IS NULL OR COALESCE(t.schedule_id,'')='' ORDER BY s.created_at DESC", &[]) } else { q(&conn, "SELECT s.*, t.code AS task_code, t.title AS task_title FROM sessions s LEFT JOIN tasks t ON t.id=s.task_id WHERE (s.kind='main' OR t.group_id=?) AND (t.id IS NULL OR COALESCE(t.schedule_id,'')='') ORDER BY s.created_at DESC", &[&gid]) };
+    let handoffs = if gid == "all" { q(&conn, "SELECT h.*, t.code AS task_code FROM handoffs h LEFT JOIN tasks t ON t.id=h.task_id WHERE t.id IS NULL OR COALESCE(t.schedule_id,'')='' ORDER BY h.created_at DESC LIMIT 40", &[]) } else { q(&conn, "SELECT h.*, t.code AS task_code FROM handoffs h LEFT JOIN tasks t ON t.id=h.task_id WHERE COALESCE(h.group_id, t.group_id, 'default')=? AND (t.id IS NULL OR COALESCE(t.schedule_id,'')='') ORDER BY h.created_at DESC LIMIT 40", &[&gid]) };
+    let runs = if gid == "all" { q(&conn, "SELECT r.id, r.task_id, r.role, r.status, r.context_pct, r.started_at, r.ended_at FROM runs r JOIN tasks t ON t.id=r.task_id WHERE COALESCE(t.schedule_id,'')='' ORDER BY r.started_at DESC LIMIT 60", &[]) } else { q(&conn, "SELECT r.id, r.task_id, r.role, r.status, r.context_pct, r.started_at, r.ended_at FROM runs r JOIN tasks t ON t.id=r.task_id WHERE t.group_id=? AND COALESCE(t.schedule_id,'')='' ORDER BY r.started_at DESC LIMIT 60", &[&gid]) };
     let main: Vec<Value> = if gid == "all" { q(&conn, "SELECT * FROM sessions WHERE kind='main' ORDER BY created_at DESC", &[]) } else { q(&conn, "SELECT * FROM sessions WHERE kind='main' AND (group_id=? OR (group_id IS NULL AND ?='default')) ORDER BY created_at DESC", &[&gid, &gid]) };
     let task_sessions: Vec<Value> = sessions.iter().filter(|s| get_value_str(s, "kind") == "task").cloned().collect();
     let agent_sessions: Vec<Value> = sessions.iter().filter(|s| get_value_str(s, "kind") == "agent").cloned().collect();
@@ -1922,6 +1980,7 @@ async fn main() {
     let (sse_tx, _) = broadcast::channel(64);
     let state = Arc::new(AppState { cfg: cfg.clone(), db: Arc::new(Mutex::new(conn)), active_tasks: Arc::new(Mutex::new(HashSet::new())), cancels: Arc::new(Mutex::new(HashMap::new())), workflow_change_lock: Arc::new(tokio::sync::Mutex::new(())), feedback_lock: Arc::new(tokio::sync::Mutex::new(())), repo_cache_locks: Arc::new(Mutex::new(HashMap::new())), sse_tx: sse_tx.clone() });
     pipeline::init_orchestrator(&state);
+    schedules::init(&state);
     { let conn = state.db.lock().unwrap(); let n = crate::projects::backfill_task_projects(&conn); if n > 0 { eprintln!("[projects] backfilled {} historical tasks", n); } }
     verify::on_startup(&state).await;
     pipeline::init_auto_archiver(&state);
@@ -1930,6 +1989,8 @@ async fn main() {
     for g in &gids { let _ = routing::refresh_main_context(&state, g); }
     // Global statutory-holiday calendar: fetch official notices after startup, then every 24h.
     holidays::start_auto_refresh(state.clone());
+    // Scheduled tasks: seed presets (once), restore alarms, then tick every ~15s.
+    schedules::start_scheduler(state.clone());
 
     // SSE tick broadcaster
     let tick_tx = sse_tx.clone();
@@ -1997,6 +2058,11 @@ async fn main() {
         .route("/api/pricing/recalculate", post(api_pricing_recalc))
         .route("/api/holidays", get(api_holidays))
         .route("/api/holidays/refresh", post(api_holidays_refresh))
+        .route("/api/schedules", get(api_schedules).post(api_schedule_create))
+        .route("/api/schedules/preview", post(api_schedule_preview))
+        .route("/api/schedules/{id}", put(api_schedule_update).delete(api_schedule_delete))
+        .route("/api/schedules/{id}/run", post(api_schedule_run))
+        .route("/api/schedules/{id}/runs", get(api_schedule_runs))
         .route("/api/feedback", get(api_feedback).post(api_feedback_create))
         .route("/api/feedback/{id}", put(api_feedback_update).delete(api_feedback_delete))
         .route("/api/feedback/{id}/to-task", post(api_feedback_to_task))

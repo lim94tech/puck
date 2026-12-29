@@ -28,6 +28,12 @@ pub const BUNDLED: &[(i64, &str)] = &[
     (2027, "2027-01-01,2027-01-02,2027-01-03,2027-02-05,2027-02-06,2027-02-07,2027-02-08,2027-02-09,2027-02-10,2027-02-11,2027-02-12,2027-02-13,2027-04-03,2027-04-04,2027-04-05,2027-05-01,2027-05-02,2027-05-03,2027-05-04,2027-05-05,2027-06-09,2027-09-15,2027-10-01,2027-10-02,2027-10-03,2027-10-04,2027-10-05,2027-10-06,2027-10-07"),
 ];
 
+/// Bundled State Council make-up workdays (调休补班) for the same years.
+pub const BUNDLED_WORKDAYS: &[(i64, &str)] = &[
+    (2026, "2026-01-04,2026-02-14,2026-02-28,2026-05-09,2026-09-20,2026-10-10"),
+    (2027, "2027-01-31,2027-02-14,2027-05-08,2027-09-26,2027-10-09"),
+];
+
 /// Official gov.cn notices for years we know the URL of (国务院办公厅关于部分节假日安排的通知).
 const OFFICIAL_NOTICES: &[(i64, &str)] = &[
     (2026, "https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm"),
@@ -39,21 +45,32 @@ const BUNDLED_SOURCE: &str = "内置：国务院办公厅 2026/2027 年部分节
 /// Seed 2026/2027 from the bundled official fallback when the table has no row for them.
 pub fn seed(conn: &Connection) {
     for (year, dates) in BUNDLED {
+        let workdays = BUNDLED_WORKDAYS.iter().find(|(y, _)| y == year).map(|(_, w)| *w).unwrap_or("");
         let _ = conn.execute(
-            "INSERT OR IGNORE INTO holiday_calendar(year, dates, source, fetched_at) VALUES(?,?,?,?)",
-            rusqlite::params![year, dates, BUNDLED_SOURCE, now_ms()],
+            "INSERT OR IGNORE INTO holiday_calendar(year, dates, workdays, source, fetched_at) VALUES(?,?,?,?,?)",
+            rusqlite::params![year, dates, workdays, BUNDLED_SOURCE, now_ms()],
+        );
+    }
+    // Existing DBs seeded by an older build have an empty `workdays` column: fill the
+    // bundled make-up days once without touching fetched official calendars that already
+    // contain workdays.
+    for (year, workdays) in BUNDLED_WORKDAYS {
+        let _ = conn.execute(
+            "UPDATE holiday_calendar SET workdays=? WHERE year=? AND (workdays IS NULL OR TRIM(workdays)='')",
+            rusqlite::params![workdays, year],
         );
     }
 }
 
 /// Calendar as exposed by `GET /api/holidays` and embedded in `GET /api/pricing` as `holidays`.
 pub fn calendar_json(conn: &Connection) -> Value {
-    let rows = q(conn, "SELECT year, dates, source, fetched_at FROM holiday_calendar ORDER BY year", &[]);
+    let rows = q(conn, "SELECT year, dates, workdays, source, fetched_at FROM holiday_calendar ORDER BY year", &[]);
     let mut years: Vec<Value> = vec![];
     let mut total = 0usize;
     let mut updated_at = 0i64;
     for r in &rows {
         let dates: Vec<String> = get_value_str(r, "dates").split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+        let workdays: Vec<String> = get_value_str(r, "workdays").split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
         total += dates.len();
         let fetched = r.get("fetched_at").and_then(|v| v.as_i64()).unwrap_or(0);
         if fetched > updated_at { updated_at = fetched; }
@@ -61,11 +78,14 @@ pub fn calendar_json(conn: &Connection) -> Value {
             "year": r.get("year").and_then(|v| v.as_i64()).unwrap_or(0),
             "count": dates.len(),
             "dates": dates,
+            "workdays": workdays,
+            "workdayCount": workdays.len(),
             "source": get_value_str(r, "source"),
             "fetchedAt": fetched,
         }));
     }
-    json!({"years": years, "total": total, "updatedAt": updated_at, "autoRefreshHours": AUTO_REFRESH_HOURS})
+    let workdays_total: usize = years.iter().map(|y| y.get("workdayCount").and_then(|v| v.as_u64()).unwrap_or(0) as usize).sum();
+    json!({"years": years, "total": total, "workdaysTotal": workdays_total, "updatedAt": updated_at, "autoRefreshHours": AUTO_REFRESH_HOURS})
 }
 
 fn strip_tags(html: &str) -> String {
@@ -118,26 +138,63 @@ pub fn parse_official_notice(html: &str, year: i64) -> Vec<String> {
     out
 }
 
-/// Parse the `NateScarlet/holiday-cn` JSON (`days:[{date,isOffDay,...}]`) fallback.
-pub fn parse_holiday_cn_json(v: &Value) -> Vec<String> {
-    let mut out: Vec<String> = v.get("days").and_then(|d| d.as_array()).into_iter().flatten()
-        .filter(|d| d.get("isOffDay").and_then(|x| x.as_bool()).unwrap_or(false))
-        .filter_map(|d| d.get("date").and_then(|x| x.as_str()).map(|s| s.trim().to_string()))
-        .filter(|s| valid_date(s))
-        .collect();
+/// Extract State Council make-up workdays (调休补班) from the same official notice text.
+/// Workday clauses look like `1月4日（周日）上班` or `2月14日（周六）、2月28日（周六）上班`.
+pub fn parse_official_notice_workdays(html: &str, year: i64) -> Vec<String> {
+    let text = strip_tags(html);
+    let date_re = regex::Regex::new(r"(\d{1,2})月(\d{1,2})日").unwrap();
+    let mut out: Vec<String> = vec![];
+    for seg in text.split(|c| c == '。' || c == '；' || c == ';') {
+        if !seg.contains("上班") { continue; }
+        // Only the clause that ends with 上班; when a holiday clause precedes it in the
+        // same sentence, start after 放假 so the holiday dates are not misread as workdays.
+        let first_work = seg.find("上班").unwrap_or(0);
+        let start = seg[..first_work].rfind("放假").map(|i| i + "放假".len()).unwrap_or(0);
+        let end = seg.rfind("上班").map(|i| i + "上班".len()).unwrap_or(seg.len());
+        let work_part = &seg[start..end];
+        for c in date_re.captures_iter(work_part) {
+            let m: i64 = c[1].parse().unwrap_or(0);
+            let d: i64 = c[2].parse().unwrap_or(0);
+            if m >= 1 && m <= 12 && d >= 1 && d <= 31 {
+                let s = format!("{:04}-{:02}-{:02}", year, m, d);
+                if valid_date(&s) && !out.contains(&s) { out.push(s); }
+            }
+        }
+    }
     out.sort();
     out.dedup();
     out
 }
 
-async fn fetch_year(client: &reqwest::Client, year: i64) -> Result<(Vec<String>, String), String> {
+/// Parse the `NateScarlet/holiday-cn` JSON (`days:[{date,isOffDay,...}]`) fallback.
+/// Returns `(off_days, make_up_workdays)`.
+pub fn parse_holiday_cn_days(v: &Value) -> (Vec<String>, Vec<String>) {
+    let mut off: Vec<String> = vec![];
+    let mut work: Vec<String> = vec![];
+    for d in v.get("days").and_then(|d| d.as_array()).into_iter().flatten() {
+        let Some(date) = d.get("date").and_then(|x| x.as_str()).map(|s| s.trim().to_string()).filter(|s| valid_date(s)) else { continue };
+        if d.get("isOffDay").and_then(|x| x.as_bool()).unwrap_or(false) { off.push(date); } else { work.push(date); }
+    }
+    off.sort(); off.dedup();
+    work.sort(); work.dedup();
+    (off, work)
+}
+
+pub fn parse_holiday_cn_json(v: &Value) -> Vec<String> {
+    parse_holiday_cn_days(v).0
+}
+
+async fn fetch_year(client: &reqwest::Client, year: i64) -> Result<(Vec<String>, Vec<String>, String), String> {
     let mut errs: Vec<String> = vec![];
     if let Some((_, url)) = OFFICIAL_NOTICES.iter().find(|(y, _)| *y == year) {
         match client.get(*url).send().await {
             Ok(r) if r.status().is_success() => match r.text().await {
                 Ok(html) => {
                     let dates = parse_official_notice(&html, year);
-                    if !dates.is_empty() { return Ok((dates, url.to_string())); }
+                    if !dates.is_empty() {
+                        let workdays = parse_official_notice_workdays(&html, year);
+                        return Ok((dates, workdays, url.to_string()));
+                    }
                     errs.push(format!("gov.cn {} 通知解析不到日期", year));
                 }
                 Err(e) => errs.push(format!("gov.cn {} 读取失败: {}", year, e)),
@@ -150,8 +207,8 @@ async fn fetch_year(client: &reqwest::Client, year: i64) -> Result<(Vec<String>,
     match client.get(&url).send().await {
         Ok(r) if r.status().is_success() => match r.json::<Value>().await {
             Ok(v) => {
-                let dates = parse_holiday_cn_json(&v);
-                if !dates.is_empty() { return Ok((dates, url)); }
+                let (dates, workdays) = parse_holiday_cn_days(&v);
+                if !dates.is_empty() { return Ok((dates, workdays, url)); }
                 errs.push(format!("holiday-cn {} 无数据", year));
             }
             Err(e) => errs.push(format!("holiday-cn {} 解析失败: {}", year, e)),
@@ -179,12 +236,13 @@ pub async fn refresh(state: &AppState) -> Value {
     let mut errors: Vec<String> = vec![];
     for y in &years {
         match fetch_year(&client, *y).await {
-            Ok((dates, source)) => {
+            Ok((dates, workdays, source)) => {
                 let conn = state.db.lock().unwrap();
                 let dates_s = dates.join(",");
+                let workdays_s = workdays.join(",");
                 if conn.execute(
-                    "INSERT INTO holiday_calendar(year, dates, source, fetched_at) VALUES(?,?,?,?) ON CONFLICT(year) DO UPDATE SET dates=excluded.dates, source=excluded.source, fetched_at=excluded.fetched_at",
-                    rusqlite::params![y, dates_s, source, now_ms()],
+                    "INSERT INTO holiday_calendar(year, dates, workdays, source, fetched_at) VALUES(?,?,?,?,?) ON CONFLICT(year) DO UPDATE SET dates=excluded.dates, workdays=excluded.workdays, source=excluded.source, fetched_at=excluded.fetched_at",
+                    rusqlite::params![y, dates_s, workdays_s, source, now_ms()],
                 ).is_ok() { updated += 1; }
             }
             Err(e) => { failed += 1; errors.push(format!("{}: {}", y, e)); }
@@ -261,6 +319,28 @@ mod tests {
             {"name":"春节","date":"2026-02-16","isOffDay":true}
         ]}"#).unwrap();
         assert_eq!(parse_holiday_cn_json(&v), vec!["2026-01-01".to_string(), "2026-02-16".to_string()]);
+        let (off, work) = parse_holiday_cn_days(&v);
+        assert_eq!(off, vec!["2026-01-01".to_string(), "2026-02-16".to_string()]);
+        assert_eq!(work, vec!["2026-01-04".to_string()]);
+    }
+
+    #[test]
+    fn official_notice_parser_reads_make_up_workdays() {
+        let w26 = parse_official_notice_workdays(NOTICE_2026, 2026);
+        assert_eq!(w26, vec![
+            "2026-01-04".to_string(), "2026-02-14".to_string(), "2026-02-28".to_string(),
+            "2026-05-09".to_string(), "2026-09-20".to_string(), "2026-10-10".to_string(),
+        ]);
+        let w27 = parse_official_notice_workdays(NOTICE_2027, 2027);
+        assert_eq!(w27, vec![
+            "2027-01-31".to_string(), "2027-02-14".to_string(), "2027-05-08".to_string(),
+            "2027-09-26".to_string(), "2027-10-09".to_string(),
+        ]);
+        // The bundled make-up fallback equals the parser output from the official notices.
+        let b26: Vec<String> = BUNDLED_WORKDAYS[0].1.split(',').map(|s| s.to_string()).collect();
+        assert_eq!(b26, w26);
+        let b27: Vec<String> = BUNDLED_WORKDAYS[1].1.split(',').map(|s| s.to_string()).collect();
+        assert_eq!(b27, w27);
     }
 
     #[test]
@@ -271,10 +351,13 @@ mod tests {
         seed(&c);
         let cal = calendar_json(&c);
         assert_eq!(cal["total"], 62);
+        assert_eq!(cal["workdaysTotal"], 11);
         assert_eq!(cal["years"][0]["year"], 2026);
         assert_eq!(cal["years"][0]["count"], 33);
+        assert_eq!(cal["years"][0]["workdayCount"], 6);
         assert_eq!(cal["years"][1]["year"], 2027);
         assert_eq!(cal["years"][1]["count"], 29);
+        assert_eq!(cal["years"][1]["workdayCount"], 5);
         assert_eq!(cal["autoRefreshHours"], 24);
         // Bundled equals the parser output from the official notices.
         let b26: Vec<String> = BUNDLED[0].1.split(',').map(|s| s.to_string()).collect();

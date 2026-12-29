@@ -85,8 +85,16 @@ export function PreviewPage(props) {
   });
   const fileName = () => meta()?.name || meta()?.path || '交付物';
   const size = () => art()?.size ?? meta()?.size ?? 0;
-  const workbenchHref = () => taskHref(code(), group());
-  const backHref = () => (taskApi.error() && !task() ? '#/' : withGroup(`#/tasks/${encodeURIComponent(code())}?tab=artifacts`, group()));
+  // Scheduled executions have no task card: the reader is opened from a schedule's
+  // execution record, so hide the internal task code and lead back to 定时任务.
+  const scheduled = () => Boolean(task()?.scheduleId);
+  const scheduleName = () => task()?.scheduleName || '定时任务';
+  const workbenchHref = () => (scheduled() ? '#/schedules' : taskHref(code(), group()));
+  const backHref = () => {
+    if (taskApi.error() && !task()) return '#/';
+    if (scheduled()) return '#/schedules';
+    return withGroup(`#/tasks/${encodeURIComponent(code())}?tab=artifacts`, group());
+  };
   const downloadHref = () => withGroup(`/api/tasks/${encodeURIComponent(code())}/artifacts/${encodeURIComponent(selectedId())}?download=1`, group());
   const imageSrc = () => withGroup(`/api/tasks/${encodeURIComponent(code())}/artifacts/${encodeURIComponent(selectedId())}`, group());
   const orderedArtifacts = () => [...artifacts()].sort((a, b) => (a.category === 'deliverable' ? 0 : 1) - (b.category === 'deliverable' ? 0 : 1));
@@ -94,7 +102,7 @@ export function PreviewPage(props) {
   createEffect(() => {
     const t = task();
     const f = fileName();
-    document.title = t ? `${f} · ${t.code} · Puck` : '交付物预览 · Puck';
+    document.title = t ? `${f} · ${scheduled() ? scheduleName() : t.code} · Puck` : '交付物预览 · Puck';
   });
   onCleanup(() => { document.title = 'Puck · 工作台'; });
 
@@ -110,7 +118,7 @@ export function PreviewPage(props) {
               <span>Puck</span>
             </a>
             <span class="reader-bar-sep" />
-            <a class="reader-back" href={backHref()} aria-label="返回任务" title="返回任务"><Icon name="ArrowLeft" size={15} /> 返回任务</a>
+            <a class="reader-back" href={backHref()} aria-label={scheduled() ? '返回定时任务' : '返回任务'} title={scheduled() ? '返回定时任务' : '返回任务'}><Icon name="ArrowLeft" size={15} /> {scheduled() ? '返回定时任务' : '返回任务'}</a>
             <a class="reader-back" href="#/artifacts" title="打开产物库"><Icon name="Layers" size={14} /> 产物库</a>
           </div>
           <div class="reader-bar-mid">
@@ -120,7 +128,7 @@ export function PreviewPage(props) {
                 <b title={fileName()}>{taskApi.loading() && !task() ? '加载中…' : fileName()}</b>
                 <span>
                   <Show when={task()}>
-                    <span class="mono">{task().code}</span> · {task().title}
+                    <span class="mono">{scheduled() ? '定时任务' : task().code}</span> · {task().title}
                     <span class="reader-dot">·</span>
                   </Show>
                   {fmtSize(size())}
@@ -132,7 +140,7 @@ export function PreviewPage(props) {
             </div>
           </div>
           <div class="reader-bar-actions">
-            <a class="btn btn-ghost btn-sm reader-btn" href={workbenchHref()} aria-label="打开工作台" title="打开工作台"><Icon name="LayoutDashboard" size={14} /> 打开工作台</a>
+            <a class="btn btn-ghost btn-sm reader-btn" href={workbenchHref()} aria-label={scheduled() ? '查看执行记录' : '打开工作台'} title={scheduled() ? '查看执行记录' : '打开工作台'}><Icon name={scheduled() ? 'CalendarClock' : 'LayoutDashboard'} size={14} /> {scheduled() ? '执行记录' : '打开工作台'}</a>
             <Show when={selectedId()}>
               <a class="btn btn-primary btn-sm reader-btn" href={downloadHref()} download><Icon name="Download" size={14} /> 下载原件</a>
             </Show>
@@ -156,7 +164,7 @@ export function PreviewPage(props) {
           <Show when={task()} fallback={<div class="reader-loading"><Spinner label="加载交付物…" /></div>}>
             <div class="reader-head">
               <div class="reader-eyebrow">
-                <span class="mono">{task().code}</span>
+                <span class="mono">{scheduled() ? '定时任务' : task().code}</span>
                 <span class="reader-eyebrow-sep">·</span>
                 <span>{meta()?.category === 'verification' ? '验收留档' : '交付物预览'}</span>
                 <Show when={meta()?.category === 'verification'}>
@@ -168,20 +176,25 @@ export function PreviewPage(props) {
                 <span><Icon name="FileText" size={13} /> {kindLabel(meta()?.kind || 'file')}</span>
                 <span><Icon name="HardDrive" size={13} /> {fmtSize(size())}</span>
                 <Show when={meta()?.created_at}><span><Icon name="Clock3" size={13} /> {fmtDateTime(meta().created_at)}</span></Show>
-                <a class="reader-meta-link" href={workbenchHref()}><span class="mono">{task().code}</span> · {task().title} <Icon name="ChevronRight" size={12} /></a>
+                <a class="reader-meta-link" href={workbenchHref()}>
+                  <Show when={!scheduled()} fallback={<><span class="mono">定时任务</span> · {scheduleName()}</>}>
+                    <span class="mono">{task().code}</span> · {task().title}
+                  </Show>
+                  <Icon name="ChevronRight" size={12} />
+                </a>
               </div>
               <Show when={meta()?.path && meta()?.name && meta().path !== meta().name}>
                 <div class="reader-path mono"><Icon name="FolderOpen" size={12} /> {meta().path}</div>
               </Show>
-              <Show when={meta()?.path === 'verification/report.json'}>
+              <Show when={meta()?.path === 'verification/report.json' && !scheduled()}>
                 <div class="reader-report-hint"><Icon name="ShieldCheck" size={13} /> 这是平台校验用的机器可读报告；结构化阅读请看 <a href={withGroup(`#/tasks/${encodeURIComponent(task().code)}?tab=verify`, group())}>任务详情 · 验证 tab</a>。</div>
               </Show>
             </div>
 
             <Show when={selectedId()} fallback={
               <div class="reader-paper is-empty">
-                <EmptyState icon={<Icon name="FileText" size={20} />} title="本任务还没有可预览的交付物"
-                  action={<div class="empty-actions"><a class="btn btn-primary btn-sm" href={workbenchHref()}><Icon name="LayoutDashboard" size={14} /> 打开工作台</a></div>}>
+                <EmptyState icon={<Icon name="FileText" size={20} />} title={scheduled() ? '本次执行还没有可预览的交付物' : '本任务还没有可预览的交付物'}
+                  action={<div class="empty-actions"><a class="btn btn-primary btn-sm" href={workbenchHref()}><Icon name={scheduled() ? 'CalendarClock' : 'LayoutDashboard'} size={14} /> {scheduled() ? '执行记录' : '打开工作台'}</a></div>}>
                   交付物生成后会出现在这里，并可通过链接直接打开。
                 </EmptyState>
               </div>
@@ -227,8 +240,8 @@ export function PreviewPage(props) {
             <Show when={orderedArtifacts().length > 0}>
               <section class="reader-related">
                 <div class="reader-related-head">
-                  <span class="reader-related-title"><Icon name="Layers" size={14} /> 本任务文件</span>
-                  <span class="reader-related-sub">{task().code} · 共 {orderedArtifacts().length} 个 · 点击切换预览</span>
+                  <span class="reader-related-title"><Icon name="Layers" size={14} /> {scheduled() ? '本次执行交付物' : '本任务文件'}</span>
+                  <span class="reader-related-sub">{scheduled() ? scheduleName() : task().code} · 共 {orderedArtifacts().length} 个 · 点击切换预览</span>
                 </div>
                 <div class="reader-related-list">
                   <For each={orderedArtifacts()}>
@@ -256,8 +269,8 @@ export function PreviewPage(props) {
             </Show>
 
             <footer class="reader-foot">
-              <span>Puck · 交付物阅读页 · {task().code}</span>
-              <span>所有文件保存在任务隔离工作区；签收时以当前版本为准。</span>
+              <span>Puck · 交付物阅读页 · {scheduled() ? '定时任务' : task().code}</span>
+              <span>{scheduled() ? '文件保存在任务隔离工作区；执行记录与交付物保留在定时任务中。' : '所有文件保存在任务隔离工作区；签收时以当前版本为准。'}</span>
             </footer>
           </Show>
         </Show>

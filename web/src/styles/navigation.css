@@ -1,0 +1,22 @@
+/* 侧栏分组折叠（总览独立，无分组标题；任务 / 资源 / 统计 / 设置可折叠）。 */
+.nav-group-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; margin: 0; padding: 0 12px 5px; border: 0; background: none;
+  font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+  color: var(--muted-2); text-align: left; cursor: pointer; border-radius: var(--r-xs);
+  transition: color var(--dur-2);
+}
+.nav-group-toggle:hover { color: var(--ink-2); }
+.nav-group-toggle.is-current { color: var(--accent-dark); }
+.nav-group-toggle:focus-visible { outline: none; box-shadow: var(--ring-accent); }
+.nav-group-toggle svg { flex: none; opacity: .7; transition: transform var(--dur-2), opacity var(--dur-2); }
+.nav-group-toggle:hover svg { opacity: 1; }
+.nav-group-chevron.is-collapsed { transform: rotate(-90deg); }
+.nav-group-items { display: flex; flex-direction: column; gap: 2px; }
+.nav-group.is-collapsed { margin-bottom: 2px; }
+.nav-group.is-collapsed .nav-group-toggle { padding-bottom: 6px; }
+
+@media (max-width: 760px) {
+  .nav-group-toggle { padding: 4px 12px 5px; min-height: 32px; }
+  .nav-group-items { gap: 1px; }
+}

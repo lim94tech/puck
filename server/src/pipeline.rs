@@ -2180,6 +2180,7 @@ pub(crate) fn format_delivery_summary(raw: &str, max: usize) -> String {
 pub(crate) async fn finish_delivered(state: &AppState, task: &Value) {
     let tid = task_id(task);
     if { let conn = state.db.lock().unwrap(); get_task(&conn, &tid).map(|t| s(&t, "status") == "archived").unwrap_or(false) } { return; }
+    let scheduled = crate::schedules::schedule_for_task(&state.db.lock().unwrap(), task).is_some();
     let _ = crate::titles::refresh_task_title(state, &tid, "delivery", false).await;
     sync_artifacts(state, &tid);
     let artifacts = list_artifacts(&state.db.lock().unwrap(), &tid);
@@ -2188,7 +2189,12 @@ pub(crate) async fn finish_delivered(state: &AppState, task: &Value) {
     let ts = now_ms();
     let conn = state.db.lock().unwrap();
     let _ = conn.execute("UPDATE tasks SET status='awaiting_signoff', stage='awaiting_signoff', delivered_at=?, error=NULL, updated_at=? WHERE id=? AND status!='archived'", rusqlite::params![ts, ts, tid]);
-    add_event(&conn, &tid, "delivered", &format!("交付待签收：{} 个交付文件、{} 份验收记录", deliverables, verifications), Some(json!({"filesTotal": deliverables, "verifications": verifications})));
+    let ev = if scheduled {
+        format!("定时任务执行完成：{} 个交付文件、{} 份验收记录", deliverables, verifications)
+    } else {
+        format!("交付待签收：{} 个交付文件、{} 份验收记录", deliverables, verifications)
+    };
+    add_event(&conn, &tid, "delivered", &ev, Some(json!({"filesTotal": deliverables, "verifications": verifications})));
 }
 
 /// Send the diagnosis conclusion + numbered options as a human-gate message. Attaches the

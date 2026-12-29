@@ -1,4 +1,4 @@
-// 设置：工作空间设置（固定在顶部） + 运行策略 / 执行器与 Runtime 子 tab。
+// 设置：原设置页的 tab 已提升为侧栏「设置」下的子菜单（工作空间 / 运行策略 / 执行器与 Runtime）。
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { Icon } from '../components/icons.jsx';
 import { ContextBar, ErrorBox, GroupLogo, PageHead, Panel, SelectMenu, Spinner, Toggle } from '../components/ui.jsx';
@@ -30,7 +30,16 @@ const RUNTIME_ADD_CMD = [
   '# 远程 Runtime 需与 Platform 共享任务工作区、DSH 会话/opencode DB/pi auth/codex 会话与认证（目前建议同机或共享盘）',
 ].join('\n');
 
-const SETTINGS_TABS = ['policy', 'runtime'];
+const SETTINGS_TABS = ['workspace', 'policy', 'runtime'];
+const SETTINGS_TAB_META = {
+  workspace: { label: '工作空间', desc: '当前工作空间的名称、编号前缀、Logo 与自动归档周期。' },
+  policy: { label: '运行策略', desc: '上下文交接阈值、质量门禁开关与平台反馈迭代目标。' },
+  runtime: { label: '执行器与 Runtime', desc: '执行器 CLI 可用性、Runtime 执行平面与角色执行器入口。' },
+};
+function settingsTabOf(raw) {
+  if (raw === 'group') return 'workspace';
+  return SETTINGS_TABS.includes(raw) ? raw : 'workspace';
+}
 const GROUP_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'];
 
 function groupSlugOk(slug) {
@@ -288,9 +297,8 @@ function GroupIdentityPanel(props) {
 // Settings
 // ===========================================================================
 export function SettingsView(props) {
-  const initialTab = SETTINGS_TABS.includes(props.initialTab) ? props.initialTab : 'policy';
-  const [tab, setTab] = createSignal(initialTab);
-  createEffect(() => { const t = props.initialTab; if (t === 'group') setTab('policy'); else if (SETTINGS_TABS.includes(t)) setTab(t); });
+  // 原设置页的 tab 已提升为侧栏「设置」下的子菜单；这里直接按路由 ?tab= 渲染对应面板。
+  const tab = () => settingsTabOf(props.initialTab);
   const api = useApi('/api/settings', props.tick);
   const data = () => api.data();
   const [form, setForm] = createSignal(null);
@@ -472,24 +480,13 @@ export function SettingsView(props) {
   return (
     <Show when={data()} fallback={api.loading() ? <div class="view"><Spinner /></div> : <div class="view"><ErrorBox message={api.error()} onRetry={api.refetch} /></div>}>
       <div class="view settings-view">
-        <PageHead title="设置" />
+        <PageHead eyebrow="设置" title={SETTINGS_TAB_META[tab()].label} desc={SETTINGS_TAB_META[tab()].desc} />
 
-        {/* 工作空间设置：固定在设置页顶部，不随下方 tab 切换 */}
-        <section class="settings-workspace" aria-label="工作空间设置">
-          <GroupIdentityPanel tick={props.tick} toast={props.toast} onGroupsChanged={props.onGroupsChanged} />
-        </section>
-
-        <div class="settings-subhead">
-          <h2>运行与接入</h2>
-        </div>
-        <div class="tabs settings-tabs" role="tablist" aria-label="其他设置分类">
-          <button type="button" role="tab" aria-selected={tab() === 'policy'} class={`tab ${tab() === 'policy' ? 'is-on' : ''}`} onClick={() => setTab('policy')}>
-            <Icon name="Zap" size={15} /> 运行策略
-          </button>
-          <button type="button" role="tab" aria-selected={tab() === 'runtime'} class={`tab ${tab() === 'runtime' ? 'is-on' : ''}`} onClick={() => setTab('runtime')}>
-            <Icon name="Cpu" size={15} /> 执行器与 Runtime
-          </button>
-        </div>
+        <Show when={tab() === 'workspace'}>
+          <section class="settings-workspace" aria-label="工作空间设置">
+            <GroupIdentityPanel tick={props.tick} toast={props.toast} onGroupsChanged={props.onGroupsChanged} />
+          </section>
+        </Show>
 
         <Show when={tab() === 'policy'}>
           <div class="settings-grid">
@@ -624,7 +621,7 @@ export function SettingsView(props) {
               </dl>
               <div class="exec-info-footer">
                 <span>角色执行器与模型在「子 Agent」里维护</span>
-                <button type="button" class="btn btn-ghost btn-sm" onClick={() => props.navigate('/agents')}><Icon name="Cpu" size={13} /> 修改角色执行器 / 模型 <Icon name="ChevronRight" size={12} /></button>
+                <button type="button" class="btn btn-ghost btn-sm" onClick={() => props.navigate('/agents?tab=roles')}><Icon name="Cpu" size={13} /> 修改角色执行器 / 模型 <Icon name="ChevronRight" size={12} /></button>
               </div>
             </Panel>
             <Panel>

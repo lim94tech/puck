@@ -61,6 +61,14 @@ await check('overview: counts, tasks and usage present', () => Boolean(overview.
 await check('overview: legacy conversations payload removed', () => !('conversations' in overview));
 const tasks = await j('/api/tasks' + gq);
 await check('tasks: list shape', () => Array.isArray(tasks.tasks) && Boolean(tasks.counts));
+const schedules = await j('/api/schedules');
+await check('schedules: four presets, stats and seeded tasks', () => Array.isArray(schedules.templates) && schedules.templates.length === 4 && Array.isArray(schedules.schedules) && schedules.schedules.length >= 3 && typeof schedules.stats?.total === 'number');
+await check('schedules: execution records are paginated with status counts', async () => {
+  const s = schedules.schedules[0];
+  if (!s?.id) return false;
+  const r = await j(`/api/schedules/${encodeURIComponent(s.id)}/runs?limit=8&offset=0`);
+  return Array.isArray(r.runs) && typeof r.total === 'number' && Boolean(r.statusCounts) && typeof r.statusCounts.all === 'number';
+});
 const artifacts = await j('/api/artifacts' + gq);
 await check('artifacts: list shape', () => Array.isArray(artifacts.items));
 const feedback = await j('/api/feedback');
