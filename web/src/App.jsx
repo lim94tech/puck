@@ -5,6 +5,7 @@ import { getJson, postJson, registerGroupUrlKeys, safeDecode, taskHref, useApi, 
 import { BrandMark, BrandWordmark, GlobalTooltip, GroupLogo, Modal, SelectMenu, ToastStack } from './components/ui.jsx';
 import { Dashboard } from './pages/dashboard.jsx';
 import { ArchivedView, TasksView } from './pages/tasks.jsx';
+import { RunningView } from './pages/running.jsx';
 import { TodosView } from './pages/todos.jsx';
 import { TaskDetailView } from './pages/task-detail.jsx';
 import { SettingsView } from './pages/settings.jsx';
@@ -20,10 +21,10 @@ import { AgentsView } from './pages/agents.jsx';
 
 // Information architecture (2026-12-29):
 //   总览（独立）
-//   任务   → 待办 / 任务 / 已归档 / 定时任务
+//   任务   → 待办 / 执行中 / 任务 / 已归档 / 定时任务
 //   资源   → 项目 / 代码库 / 产物库 / 智能体（子 Agent + 工作流）/ 工具与技能
 //   统计   → Session / 用量
-//   设置   → 工作空间 / 运行策略 / 执行器与 Runtime
+//   空间设置 → 工作空间 / 运行策略 / 执行器与 Runtime
 // 原设置页的子 tab 提升为侧栏子菜单；旧 /workflows、/capabilities?tab=… 链接保持可用。
 const SETTINGS_NAV = [
   { key: 'settings-workspace', label: '工作空间', icon: 'FolderOpen', tab: 'workspace', path: '/settings?tab=workspace' },
@@ -46,8 +47,10 @@ const NAV_GROUPS = [
   },
   {
     title: '任务',
+    icon: 'ListTodo',
     items: [
       { key: 'todos', label: '待办', icon: 'CircleDot', path: '/todos', match: (r) => r.name === 'todos' },
+      { key: 'running', label: '执行中', icon: 'Activity', path: '/running', match: (r) => r.name === 'running' },
       { key: 'tasks', label: '任务', icon: 'ListTodo', path: '/tasks', match: (r) => r.name === 'tasks' || (r.name === 'task' && !r.fromArchived) },
       { key: 'archived', label: '已归档', icon: 'Archive', path: '/archived', match: (r) => r.name === 'archived' || (r.name === 'task' && r.fromArchived) },
       { key: 'schedules', label: '定时任务', icon: 'CalendarClock', path: '/schedules', match: (r) => r.name === 'schedules' || r.name === 'schedule-editor' },
@@ -55,6 +58,7 @@ const NAV_GROUPS = [
   },
   {
     title: '资源',
+    icon: 'LayoutGrid',
     items: [
       { key: 'projects', label: '项目', icon: 'Blocks', path: '/projects', match: (r) => r.name === 'projects' || r.name === 'project' },
       { key: 'repos', label: '代码库', icon: 'FolderGit2', path: '/repos', match: (r) => r.name === 'repos' },
@@ -65,13 +69,15 @@ const NAV_GROUPS = [
   },
   {
     title: '统计',
+    icon: 'TrendingUp',
     items: [
       { key: 'sessions', label: 'Session', icon: 'Layers', path: '/sessions', match: (r) => r.name === 'sessions' },
       { key: 'usage', label: '用量', icon: 'Gauge', path: '/usage', match: (r) => r.name === 'usage' },
     ],
   },
   {
-    title: '设置',
+    title: '空间设置',
+    icon: 'Settings',
     items: SETTINGS_NAV.map((s) => ({ key: s.key, label: s.label, icon: s.icon, path: s.path, match: (r) => r.name === 'settings' && settingsTabOf(r) === s.tab })),
   },
 ];
@@ -87,6 +93,7 @@ function activeNavKey(route) {
 // visible; navigating into a collapsed group auto-expands it, but collapsing the current group
 // is respected until the route moves to another group.
 const NAV_COLLAPSE_KEY = 'puck.nav.collapsed.v1';
+const SIDEBAR_RAIL_KEY = 'puck.sidebar.rail.v1';
 function readNavCollapsed() {
   try {
     if (typeof window === 'undefined') return {};
@@ -98,10 +105,16 @@ function readNavCollapsed() {
 function saveNavCollapsed(v) {
   try { if (typeof window !== 'undefined') window.localStorage.setItem(NAV_COLLAPSE_KEY, JSON.stringify(v)); } catch { /* ignore */ }
 }
+function readSidebarRail() {
+  try { return typeof window !== 'undefined' && window.localStorage.getItem(SIDEBAR_RAIL_KEY) === '1'; } catch { return false; }
+}
+function saveSidebarRail(v) {
+  try { if (typeof window !== 'undefined') window.localStorage.setItem(SIDEBAR_RAIL_KEY, v ? '1' : '0'); } catch { /* ignore */ }
+}
 
 const PAGE_TITLE = {
-  dashboard: '总览', tasks: '任务', archived: '已归档', todos: '待办', task: '任务详情', project: '项目详情', usage: '用量', feedback: '反馈', artifacts: '产物库', workflows: '工作流', agents: '智能体', tools: '工具与技能', projects: '项目', repos: '代码库',
-  sessions: 'Session 运行时', schedules: '定时任务', 'schedule-editor': '定时任务', settings: '设置', preview: '交付物预览', notfound: '页面不存在',
+  dashboard: '总览', running: '执行中', tasks: '任务', archived: '已归档', todos: '待办', task: '任务详情', project: '项目详情', usage: '用量', feedback: '反馈', artifacts: '产物库', workflows: '工作流', agents: '智能体', tools: '工具与技能', projects: '项目', repos: '代码库',
+  sessions: 'Session 运行时', schedules: '定时任务', 'schedule-editor': '定时任务', settings: '空间设置', preview: '交付物预览', notfound: '页面不存在',
 };
 
 function parseRoute(route) {
@@ -115,6 +128,7 @@ function parseRoute(route) {
   // 已归档任务有独立入口；旧的 /tasks?status=archived 链接继续兼容，直接落到已归档页。
   if (p === '/tasks' && q.get('status') === 'archived') return { name: 'archived', legacyArchived: true, query: q };
   if (p === '/tasks') return { name: 'tasks', initialStatus: q.get('status') || null, query: q };
+  if (p === '/running') return { name: 'running', query: q };
   if (p === '/archived') return { name: 'archived', query: q };
   if (p === '/todos') return { name: 'todos', query: q };
   let m = p.match(/^\/tasks\/([^/]+)$/);
@@ -169,6 +183,14 @@ export default function App() {
   const [switching, setSwitching] = createSignal(null);
   const [health, setHealth] = createSignal(null);
   const [navCollapsed, setNavCollapsed] = createSignal(readNavCollapsed());
+  const [sidebarRail, setSidebarRail] = createSignal(readSidebarRail());
+  function toggleSidebarRail() {
+    setSidebarRail((v) => {
+      const next = !v;
+      saveSidebarRail(next);
+      return next;
+    });
+  }
   const isNavCollapsed = (title) => Boolean(title && navCollapsed()[title]);
   function toggleNavGroup(title) {
     setNavCollapsed((cur) => {
@@ -339,58 +361,71 @@ export default function App() {
   return (
     <>
       <Show when={!isPreview()} fallback={<PreviewPage parsed={parsed} />}>
-        <div class="app">
+        <div class={`app ${sidebarRail() ? 'is-sidebar-rail' : ''}`}>
           <Show when={navOpen()}>
             <div class="mobile-nav-backdrop" aria-hidden="true" onClick={() => setNavOpen(false)} />
           </Show>
-          <aside id="app-sidebar" class={`sidebar ${navOpen() ? 'is-open' : ''}`} aria-label="主导航">
+          <aside id="app-sidebar" class={`sidebar ${navOpen() ? 'is-open' : ''} ${sidebarRail() ? 'is-rail' : ''}`} aria-label="主导航">
             <button type="button" class="mobile-nav-close" aria-label="关闭导航" onClick={() => setNavOpen(false)}>
               <Icon name="X" size={18} />
             </button>
-            <a class="brand" href="#/" onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate('/'); }}>
-              <BrandMark size={30} class="brand-symbol" />
-              <BrandWordmark />
-            </a>
+            <div class="sidebar-top">
+              <div class="sidebar-brand-row">
+                <a class="brand" href="#/" onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate('/'); }} title="返回总览">
+                  <BrandMark size={30} class="brand-symbol" />
+                  <BrandWordmark />
+                </a>
+              </div>
+              <button type="button" class="sidebar-collapse-btn" data-testid="sidebar-collapse" aria-label={sidebarRail() ? '展开侧边栏' : '收起侧边栏'}
+                title={sidebarRail() ? '展开侧边栏' : '收起侧边栏'} aria-expanded={!sidebarRail()} onClick={toggleSidebarRail}>
+                <Icon name={sidebarRail() ? 'ChevronRight' : 'ChevronLeft'} size={14} strokeWidth={2.2} />
+              </button>
 
-            <button type="button" class={`ws-switch ${groupMenuOpen() ? 'is-open' : ''}`} aria-haspopup="listbox" aria-expanded={groupMenuOpen()}
-              title="切换工作空间" onClick={() => { setGroupMenuOpen((o) => !o); groupsApi.refetch(); }}>
-              <GroupLogo group={chromeGroup()} size={20} />
-              <span class="ws-name">{activeGroupName()}</span>
-              <Icon name="ChevronDown" size={13} />
-            </button>
+              <button type="button" class={`ws-switch ${groupMenuOpen() ? 'is-open' : ''}`} aria-haspopup="listbox" aria-expanded={groupMenuOpen()}
+                title={sidebarRail() ? `切换工作空间：${activeGroupName()}` : '切换工作空间'} onClick={() => { setGroupMenuOpen((o) => !o); groupsApi.refetch(); }}>
+                <GroupLogo group={chromeGroup()} size={sidebarRail() ? 28 : 20} />
+                <span class="ws-name">{activeGroupName()}</span>
+                <Icon name="ChevronDown" size={13} />
+              </button>
+            </div>
 
-            {/* 全局唯一的新建任务入口：放在左侧菜单栏，所有页面共用。 */}
-            <button type="button" class="sidebar-new" data-testid="sidebar-new-task" onClick={() => { setNavOpen(false); setNewOpen(true); }} title="新建任务" aria-label="新建任务">
-              <span class="sidebar-new-ico"><Icon name="Plus" size={16} strokeWidth={2.6} /></span>
-              <span class="sidebar-new-label">新建任务</span>
-            </button>
-
+            <div class="sidebar-scroll">
             <nav class="nav nav-groups">
               <For each={NAV_GROUPS}>
                 {(g, gi) => {
                   const groupId = `nav-group-${gi()}`;
                   const hasActive = () => Boolean(g.title) && g.items.some((n) => n.key === activeNavKey(parsed()));
                   return (
-                    <div class={`nav-group ${isNavCollapsed(g.title) ? 'is-collapsed' : ''}`}>
+                    <div class={`nav-group ${!g.title ? 'is-root-group' : ''} ${isNavCollapsed(g.title) ? 'is-collapsed' : ''}`}>
                       <Show when={g.title}>
                         <button type="button" class={`nav-group-toggle ${hasActive() ? 'is-current' : ''}`}
                           aria-expanded={!isNavCollapsed(g.title)} aria-controls={groupId}
                           title={`${isNavCollapsed(g.title) ? '展开' : '收起'}「${g.title}」`}
                           onClick={() => toggleNavGroup(g.title)}>
-                          <span>{g.title}</span>
+                          <span class="nav-group-heading">
+                            <Show when={g.icon}><Icon name={g.icon} size={17} strokeWidth={1.8} /></Show>
+                            <span>{g.title}</span>
+                          </span>
                           <Icon name="ChevronDown" size={13} class={`nav-group-chevron ${isNavCollapsed(g.title) ? 'is-collapsed' : ''}`} />
                         </button>
                       </Show>
-                      <Show when={!g.title || !isNavCollapsed(g.title)}>
+                      <Show when={!g.title || !isNavCollapsed(g.title) || sidebarRail()}>
                         <div class="nav-group-items" id={g.title ? groupId : undefined}>
+                          <Show when={g.title === '任务'}>
+                            <button type="button" class="nav-item nav-new-task" data-testid="sidebar-new-task" title="新建任务"
+                              onClick={() => { setNavOpen(false); setNewOpen(true); }}>
+                              <span class="nav-new-ico"><Icon name="Plus" size={14} strokeWidth={2.4} /></span>
+                              <span class="nav-label">新建任务</span>
+                            </button>
+                          </Show>
                           <For each={g.items}>
                             {(n) => {
                               const on = () => activeNavKey(parsed()) === n.key;
                               return (
-                                <a href={`#${n.path}`} class={`nav-item ${on() ? 'is-on' : ''}`} aria-current={on() ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate(n.path); }}>
+                                <a href={`#${n.path}`} class={`nav-item ${!g.title ? 'is-root' : ''} ${on() ? 'is-on' : ''}`} aria-current={on() ? 'page' : undefined} title={n.label} onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate(n.path); }}>
                                   <Icon name={n.icon} size={17} strokeWidth={1.8} />
-                                  <span>{n.label}</span>
-                                  <Show when={n.key === 'tasks' && activeCount() > 0}><em class="nav-badge">{activeCount()}</em></Show>
+                                  <span class="nav-label">{n.label}</span>
+                                  <Show when={n.key === 'running' && activeCount() > 0}><em class="nav-badge">{activeCount()}</em></Show>
                                   <Show when={n.key === 'todos' && todoCount() > 0}><em class="nav-badge nav-badge-todo">{todoCount()}</em></Show>
                                 </a>
                               );
@@ -403,20 +438,22 @@ export default function App() {
                 }}
               </For>
             </nav>
-            <div class="sidebar-spacer" />
-            <a href="#/feedback" class={`nav-item side-util ${parsed().name === 'feedback' ? 'is-on' : ''}`}
-              aria-current={parsed().name === 'feedback' ? 'page' : undefined}
-              onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate(UTIL_NAV.path); }}>
-              <Icon name={UTIL_NAV.icon} size={16} strokeWidth={1.8} /><span>{UTIL_NAV.label}</span>
-            </a>
-            <div class="side-health" aria-label="系统状态">
-              <button type="button" class={`side-health-item ${runtimeOnline() ? 'is-ok' : 'is-off'}`} title={runtimeOnline() ? 'Runtime 在线' : 'Runtime 未连接'} onClick={() => { setNavOpen(false); navigate('/settings?tab=runtime'); }}>
-                <span class="health-dot" />Runtime {runtimeOnline() ? '在线' : '离线'}
-              </button>
             </div>
-            <div class="side-user">
-              <span class="user-avatar">{ownerInitial()}</span>
-              <div><b>{ownerName()}</b><em>管理员</em></div>
+            <div class="sidebar-footer">
+              <a href="#/feedback" class={`nav-item side-util ${parsed().name === 'feedback' ? 'is-on' : ''}`}
+                aria-current={parsed().name === 'feedback' ? 'page' : undefined} title="反馈"
+                onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate(UTIL_NAV.path); }}>
+                <Icon name={UTIL_NAV.icon} size={16} strokeWidth={1.8} /><span class="nav-label">{UTIL_NAV.label}</span>
+              </a>
+              <div class="side-health" aria-label="系统状态">
+                <button type="button" class={`side-health-item ${runtimeOnline() ? 'is-ok' : 'is-off'}`} title={runtimeOnline() ? 'Runtime 在线' : 'Runtime 未连接'} onClick={() => { setNavOpen(false); navigate('/settings?tab=runtime'); }}>
+                  <span class="health-dot" /><span class="health-label">Runtime {runtimeOnline() ? '在线' : '离线'}</span>
+                </button>
+              </div>
+              <div class="side-user" title={`${ownerName()} · 管理员`}>
+                <span class="user-avatar">{ownerInitial()}</span>
+                <div><b>{ownerName()}</b><em>管理员</em></div>
+              </div>
             </div>
           </aside>
 
@@ -501,6 +538,9 @@ export default function App() {
                 <Match when={parsed().name === 'tasks'}>
                   <TasksView tick={renderTick} navigate={navigate} initialStatus={parsed().initialStatus} autoArchiveDays={autoArchiveDays()} />
                 </Match>
+                <Match when={parsed().name === 'running'}>
+                  <RunningView tick={renderTick} navigate={navigate} />
+                </Match>
                 <Match when={parsed().name === 'archived'}>
                   <ArchivedView tick={renderTick} navigate={navigate} autoArchiveDays={autoArchiveDays()} />
                 </Match>
@@ -522,7 +562,7 @@ export default function App() {
                   <FeedbackView groupEpoch={groupEpoch()} navigate={navigate} activeGroup={activeGroup} toast={toast} />
                 </Match>
                 <Match when={parsed().name === 'artifacts'}>
-                  <ArtifactsView groupEpoch={groupEpoch()} navigate={navigate} activeGroup={activeGroup} />
+                  <ArtifactsView groupEpoch={groupEpoch()} navigate={navigate} activeGroup={activeGroup} toast={toast} initialSource={parsed().query?.get('source')} />
                 </Match>
                 <Match when={parsed().name === 'agents'}>
                   <AgentsView initialTab={parsed().initialTab} tick={renderTick} groupEpoch={groupEpoch()} navigate={navigate} toast={toast} activeGroup={activeGroup} />

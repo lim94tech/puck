@@ -2,31 +2,11 @@
 // Designed for share links: opens rendered Markdown directly.
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 import { Icon } from '../components/icons.jsx';
-import { EmptyState, ErrorBox, Markdown, PuckAvatar, Spinner, fileIcon, kindLabel } from '../components/ui.jsx';
+import { EmptyState, ErrorBox, PuckAvatar, Spinner, fileIcon, kindLabel } from '../components/ui.jsx';
+import { ArtifactViewer, isImageArtifact, isMarkdownArtifact, needsRawPreview } from '../components/artifact-viewer.jsx';
 import { fmtDateTime, fmtSize, getJson, previewHref, taskHref, useApi, withGroup } from '../lib/api.js';
 
-const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif'];
-
-function extOf(name) {
-  return String(name || '').toLowerCase().split('?')[0].split('.').pop() || '';
-}
-
-export function isImageArtifact(meta) {
-  if (!meta) return false;
-  if (meta.kind === 'image') return true;
-  return IMAGE_EXTS.includes(extOf(meta.name || meta.path));
-}
-
-function isJsonArtifact(meta) {
-  if (!meta) return false;
-  return ['json', 'jsonc'].includes(extOf(meta.name || meta.path));
-}
-
-export function isMarkdownArtifact(meta) {
-  if (!meta) return false;
-  if (meta.kind === 'markdown') return true;
-  return ['md', 'markdown'].includes(extOf(meta.name || meta.path));
-}
+export { isImageArtifact, isMarkdownArtifact };
 
 export function PreviewPage(props) {
   const code = () => props.parsed().code || '';
@@ -77,12 +57,6 @@ export function PreviewPage(props) {
   });
 
   const meta = () => art()?.artifact || selected();
-  // JSON reports are machine-readable; pretty-print them in the reader instead of one long line.
-  const prettyContent = createMemo(() => {
-    const c = art()?.content;
-    if (typeof c !== 'string' || !isJsonArtifact(meta())) return c;
-    try { return JSON.stringify(JSON.parse(c), null, 2); } catch { return c; }
-  });
   const fileName = () => meta()?.name || meta()?.path || '交付物';
   const size = () => art()?.size ?? meta()?.size ?? 0;
   // Scheduled executions have no task card: the reader is opened from a schedule's
@@ -97,6 +71,7 @@ export function PreviewPage(props) {
   };
   const downloadHref = () => withGroup(`/api/tasks/${encodeURIComponent(code())}/artifacts/${encodeURIComponent(selectedId())}?download=1`, group());
   const imageSrc = () => withGroup(`/api/tasks/${encodeURIComponent(code())}/artifacts/${encodeURIComponent(selectedId())}`, group());
+  const rawSrc = () => withGroup(`/api/tasks/${encodeURIComponent(code())}/artifacts/${encodeURIComponent(selectedId())}?raw=1`, group());
   const orderedArtifacts = () => [...artifacts()].sort((a, b) => (a.category === 'deliverable' ? 0 : 1) - (b.category === 'deliverable' ? 0 : 1));
 
   createEffect(() => {
@@ -217,10 +192,8 @@ export function PreviewPage(props) {
                     </div>
                   </Show>
                   <Show when={art() && !artErr()}>
-                    <Show when={art().content === null || art().content === undefined} fallback={
-                      <Show when={isMarkdownArtifact(meta())} fallback={<pre class="reader-pre">{prettyContent()}</pre>}>
-                        <Markdown class="reader-md">{art().content}</Markdown>
-                      </Show>
+                    <Show when={(art().content === null || art().content === undefined) && !needsRawPreview(meta())} fallback={
+                      <ArtifactViewer artifact={meta()} content={art().content} imageSrc={imageSrc()} rawSrc={rawSrc()} />
                     }>
                       <div class="reader-binary">
                         <div class="reader-binary-ico">{fileIcon(meta()?.kind || 'file')}</div>

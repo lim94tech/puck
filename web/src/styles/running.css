@@ -1,0 +1,36 @@
+/* 「执行中」页：当前普通任务 / 定时任务 + 当前 Agent 执行环境 + 一键 trace。 */
+.runpage-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 2px 0 14px; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--paper-2); color: var(--muted); font-size: 12px; }
+.runpage-summary > span { display: inline-flex; align-items: center; gap: 5px; }
+.runpage-summary b { color: var(--ink-2); font-family: var(--mono); font-size: 13px; }
+.runpage-section { margin-top: 16px; }
+.runpage-section:first-of-type { margin-top: 0; }
+.runpage-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 0 2px; }
+.runpage-section-head h2 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 650; color: var(--ink); }
+.runpage-section-head > span { font-size: 11.5px; color: var(--muted-2); }
+.runpage-list { display: flex; flex-direction: column; gap: 10px; }
+.runpage-card { padding: 13px 15px 12px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--paper); box-shadow: var(--shadow-1); transition: border-color var(--dur-2), box-shadow var(--dur-2); }
+.runpage-card:hover { border-color: #d8c9b8; box-shadow: var(--shadow-hover); }
+.runpage-card.is-schedule { border-color: #f2d9a6; background: linear-gradient(180deg, #fffdf8, #fff); }
+.runpage-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.runpage-schedule-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: #b45309; }
+.runpage-elapsed { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted-2); white-space: nowrap; }
+.runpage-title { margin: 7px 0 4px; font-size: 16px; line-height: 1.45; font-weight: 650; overflow-wrap: anywhere; }
+.runpage-title a { color: var(--ink); text-decoration: none; }
+.runpage-title a:hover { color: var(--accent-dark); text-decoration: underline; }
+.runpage-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--muted); }
+.runpage-sub > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.runpage-wait { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 9px 10px; border: 1px dashed var(--line); border-radius: 10px; background: #fffdfb; color: var(--muted); font-size: 11.5px; }
+.runpage-exec { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; padding: 9px 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--paper-2); }
+.runpage-exec-head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; }
+.runpage-role { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--blue-soft); color: var(--blue-ink); font-size: 11px; font-weight: 600; }
+.runpage-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 1px 6px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: #fff; color: var(--ink-2); font-size: 10.5px; line-height: 17px; overflow-wrap: anywhere; }
+.runpage-env { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 10.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.runpage-env b { font-weight: 600; color: var(--muted-2); }
+.runpage-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.runpage-empty { padding: 6px; }
+@media (max-width: 640px) {
+  .runpage-card { padding: 11px 12px; }
+  .runpage-title { font-size: 15px; }
+  .runpage-elapsed { margin-left: 0; flex-basis: 100%; }
+  .runpage-actions .btn { min-height: 34px; }
+}

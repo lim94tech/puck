@@ -31,7 +31,11 @@ pub fn decorate_group(mut g: Value) -> Value {
         _ => { g["logoUrl"] = Value::Null; }
     }
     let days = g.get("auto_archive_days").and_then(|v| v.as_i64()).filter(|d| (1..=365).contains(d)).unwrap_or(7);
-    if let Some(o) = g.as_object_mut() { o.insert("autoArchiveDays".into(), json!(days)); }
+    let retention = g.get("schedule_artifact_retention_days").and_then(|v| v.as_i64()).filter(|d| (0..=3650).contains(d)).unwrap_or(30);
+    if let Some(o) = g.as_object_mut() {
+        o.insert("autoArchiveDays".into(), json!(days));
+        o.insert("scheduleArtifactRetentionDays".into(), json!(retention));
+    }
     g
 }
 
@@ -115,9 +119,19 @@ pub fn update_group(conn: &rusqlite::Connection, id: &str, patch: &Map<String, V
             }
         }
     };
+    let retention_days = match patch.get("scheduleArtifactRetentionDays").or_else(|| patch.get("schedule_artifact_retention_days")) {
+        None => g.get("schedule_artifact_retention_days").and_then(|v| v.as_i64()).filter(|d| (0..=3650).contains(d)).unwrap_or(30),
+        Some(v) => {
+            let n = v.as_i64().or_else(|| v.as_str().and_then(|x| x.trim().parse::<i64>().ok()));
+            match n {
+                Some(n) if (0..=3650).contains(&n) => n,
+                _ => return Err("定时任务产物保留天数需为 0–3650 的整数天（0=不自动清理）".into()),
+            }
+        }
+    };
     let code_prefix = slug.to_ascii_uppercase();
-    conn.execute("UPDATE groups SET name=?, description=?, color=?, slug=?, task_prefix=?, auto_archive_days=?, updated_at=? WHERE id=?",
-        rusqlite::params![name, desc, color, slug, code_prefix, days, now_ms(), id]).map_err(|e| e.to_string())?;
+    conn.execute("UPDATE groups SET name=?, description=?, color=?, slug=?, task_prefix=?, auto_archive_days=?, schedule_artifact_retention_days=?, updated_at=? WHERE id=?",
+        rusqlite::params![name, desc, color, slug, code_prefix, days, retention_days, now_ms(), id]).map_err(|e| e.to_string())?;
     q1(conn, "SELECT * FROM groups WHERE id=?", &[&id]).map(decorate_group).ok_or("工作空间不存在".into())
 }
 
@@ -1036,6 +1050,29 @@ mod group_auto_archive_tests {
             assert!(update_group(&conn, "g1", &p).is_err(), "must reject {:?}", bad);
         }
         assert_eq!(q1(&conn, "SELECT auto_archive_days FROM groups WHERE id='g1'", &[]).unwrap().get("auto_archive_days").and_then(|v| v.as_i64()), Some(14), "rejected values do not change stored setting");
+    }
+
+    #[test]
+    fn group_schedule_artifact_retention_defaults_and_validates() {
+        let conn = mem();
+        let initial = list_groups(&conn).into_iter().find(|g| s(g, "id") == "g1").unwrap();
+        assert_eq!(initial.get("scheduleArtifactRetentionDays").and_then(|v| v.as_i64()), Some(30), "default 30 days");
+
+        let mut patch = Map::new();
+        patch.insert("scheduleArtifactRetentionDays".into(), json!(0));
+        let off = update_group(&conn, "g1", &patch).unwrap();
+        assert_eq!(off.get("scheduleArtifactRetentionDays").and_then(|v| v.as_i64()), Some(0), "0 keeps artifacts forever");
+
+        let mut str_patch = Map::new();
+        str_patch.insert("scheduleArtifactRetentionDays".into(), json!("90"));
+        assert_eq!(update_group(&conn, "g1", &str_patch).unwrap().get("scheduleArtifactRetentionDays").and_then(|v| v.as_i64()), Some(90));
+
+        for bad in [json!(-1), json!(3651), json!(1.5), json!("abc"), json!(null)] {
+            let mut p = Map::new();
+            p.insert("scheduleArtifactRetentionDays".into(), bad.clone());
+            assert!(update_group(&conn, "g1", &p).is_err(), "must reject {:?}", bad);
+        }
+        assert_eq!(q1(&conn, "SELECT schedule_artifact_retention_days FROM groups WHERE id='g1'", &[]).unwrap().get("schedule_artifact_retention_days").and_then(|v| v.as_i64()), Some(90));
     }
 }
 

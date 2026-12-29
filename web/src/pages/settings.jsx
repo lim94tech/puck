@@ -127,7 +127,7 @@ function GroupIdentityPanel(props) {
   const api = useApi('/api/groups', props.tick);
   const groups = () => api.data()?.groups || [];
   const active = () => groups().find((g) => g.id === api.data()?.activeGroupId) || api.data()?.activeGroup || null;
-  const [form, setForm] = createSignal({ name: '', description: '', slug: '', autoArchiveDays: '7' });
+  const [form, setForm] = createSignal({ name: '', description: '', slug: '', autoArchiveDays: '7', scheduleArtifactRetentionDays: '30' });
   const [loadedId, setLoadedId] = createSignal(null);
   const [saveErr, setSaveErr] = createSignal('');
   const [saving, setSaving] = createSignal(false);
@@ -139,7 +139,7 @@ function GroupIdentityPanel(props) {
   createEffect(() => {
     const g = active();
     if (g && loadedId() !== g.id) {
-      setForm({ name: g.name || '', description: g.description || '', slug: g.slug || String(g.task_prefix || '').toLowerCase(), autoArchiveDays: String(g.autoArchiveDays ?? 7) });
+      setForm({ name: g.name || '', description: g.description || '', slug: g.slug || String(g.task_prefix || '').toLowerCase(), autoArchiveDays: String(g.autoArchiveDays ?? 7), scheduleArtifactRetentionDays: String(g.scheduleArtifactRetentionDays ?? 30) });
       setLoadedId(g.id);
       setSaveErr('');
     }
@@ -159,6 +159,19 @@ function GroupIdentityPanel(props) {
     const shown = /^\d+$/.test(raw) && n >= 1 && n <= 365 ? n : 'N';
     return `已签收 / 已停止超过 ${shown} 天后自动归档`;
   };
+  const retentionDaysValid = () => {
+    const raw = String(form().scheduleArtifactRetentionDays ?? '').trim();
+    if (!/^\d+$/.test(raw)) return false;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 && n <= 3650;
+  };
+  const retentionDaysHint = () => {
+    const raw = String(form().scheduleArtifactRetentionDays ?? '').trim();
+    const n = Number(raw);
+    if (raw === '0') return '不自动清理定时任务产物；仍可在产物库按条件手动清理';
+    const shown = /^\d+$/.test(raw) && n >= 0 && n <= 3650 ? n : 'N';
+    return `定时任务产物超过 ${shown} 天后自动删除（文件 + 产物记录；普通任务产物不受影响）`;
+  };
   const nextCode = () => `${(slug() || '…').toUpperCase()}-${(Number(active()?.task_seq) || 0) + 1}`;
   const slugHint = () => !slug() ? '请填写工作空间前缀（slug）' : !slugValid() ? '需以小写字母开头，1–16 位，仅含小写字母 / 数字 / 连字符，不能以连字符结尾' : '之后新建的任务使用这个编号前缀；历史任务编号不变';
 
@@ -169,11 +182,13 @@ function GroupIdentityPanel(props) {
     if (!form().name.trim()) { setSaveErr('请填写工作空间名称'); return; }
     if (!slugValid()) { setSaveErr(slugHint()); return; }
     if (!archiveDaysValid()) { setSaveErr('自动归档周期需为 1–365 的整数天'); return; }
+    if (!retentionDaysValid()) { setSaveErr('定时任务产物保留天数需为 0–3650 的整数天（0=不自动清理）'); return; }
     setSaving(true); setSaveErr('');
     try {
       const days = Number(String(form().autoArchiveDays).trim());
-      const r = await putJson(`/api/groups/${encodeURIComponent(g.id)}`, { name: form().name.trim(), description: form().description.trim(), slug: slug(), autoArchiveDays: days });
-      if (r.group) setForm({ name: r.group.name || '', description: r.group.description || '', slug: r.group.slug || '', autoArchiveDays: String(r.group.autoArchiveDays ?? days) });
+      const retentionDays = Number(String(form().scheduleArtifactRetentionDays).trim());
+      const r = await putJson(`/api/groups/${encodeURIComponent(g.id)}`, { name: form().name.trim(), description: form().description.trim(), slug: slug(), autoArchiveDays: days, scheduleArtifactRetentionDays: retentionDays });
+      if (r.group) setForm({ name: r.group.name || '', description: r.group.description || '', slug: r.group.slug || '', autoArchiveDays: String(r.group.autoArchiveDays ?? days), scheduleArtifactRetentionDays: String(r.group.scheduleArtifactRetentionDays ?? retentionDays) });
       await api.refetch();
       props.onGroupsChanged?.();
       props.toast('工作空间设置已保存');
@@ -272,6 +287,14 @@ function GroupIdentityPanel(props) {
                 onInput={(e) => { setForm({ ...form(), autoArchiveDays: e.currentTarget.value }); if (saveErr()) setSaveErr(''); }} />
               <span class="field-hint" id="group-auto-archive-days-hint">{archiveDaysHint()}</span>
               <Show when={!archiveDaysValid() && saveErr() !== '自动归档周期需为 1–365 的整数天'}><div class="form-warn"><Icon name="AlertTriangle" size={14} /> 自动归档周期需为 1–365 的整数天</div></Show>
+            </div>
+            <div class="field">
+              <label for="group-schedule-artifact-retention-days">定时任务产物保留（天）</label>
+              <input id="group-schedule-artifact-retention-days" data-testid="group-schedule-artifact-retention-days" name="scheduleArtifactRetentionDays" type="number" min="0" max="3650" step="1" inputmode="numeric"
+                value={form().scheduleArtifactRetentionDays} aria-invalid={!retentionDaysValid() ? 'true' : 'false'} aria-describedby="group-schedule-artifact-retention-days-hint"
+                onInput={(e) => { setForm({ ...form(), scheduleArtifactRetentionDays: e.currentTarget.value }); if (saveErr()) setSaveErr(''); }} />
+              <span class="field-hint" id="group-schedule-artifact-retention-days-hint">{retentionDaysHint()}</span>
+              <Show when={!retentionDaysValid() && saveErr() !== '定时任务产物保留天数需为 0–3650 的整数天（0=不自动清理）'}><div class="form-warn"><Icon name="AlertTriangle" size={14} /> 定时任务产物保留天数需为 0–3650 的整数天（0=不自动清理）</div></Show>
             </div>
             <div class={`group-slug-preview ${slugValid() ? '' : 'is-bad'}`}>
               <span class="group-slug-preview-label">下一个任务编号</span>
@@ -480,7 +503,7 @@ export function SettingsView(props) {
   return (
     <Show when={data()} fallback={api.loading() ? <div class="view"><Spinner /></div> : <div class="view"><ErrorBox message={api.error()} onRetry={api.refetch} /></div>}>
       <div class="view settings-view">
-        <PageHead eyebrow="设置" title={SETTINGS_TAB_META[tab()].label} desc={SETTINGS_TAB_META[tab()].desc} />
+        <PageHead eyebrow="空间设置" title={SETTINGS_TAB_META[tab()].label} desc={SETTINGS_TAB_META[tab()].desc} />
 
         <Show when={tab() === 'workspace'}>
           <section class="settings-workspace" aria-label="工作空间设置">

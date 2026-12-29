@@ -39,6 +39,15 @@ Puck 在启动时读取仓库根目录的 `.env`（可用环境变量覆盖同�
 | `PUCK_SCHEDULES_DISABLED` | 未设置 | 置 `1` 关闭定时任务调度循环（预置任务 seed 与 `/api/schedules` 仍可用） |
 | `PUCK_SCHEDULE_TICK_MS` | `15000` | 调度 tick 间隔（毫秒，最小 500） |
 | `PUCK_SCHEDULE_CATCHUP_MS` | 见说明 | 仅测试/临时覆盖：全局补跑窗口（毫秒）；默认日任务/工作日 4h、周任务 24h |
+| `PUCK_ARTIFACT_RETENTION_INTERVAL_MS` | `3600000`（1 小时） | 定时任务产物后台清理间隔（毫秒）；服务启动约 15 秒后首轮，之后按该间隔扫描。未设置、非法值或 `0` 回退默认值；只清理过期且非执行中的定时任务产物 |
+
+### 定时任务模板预算与产物保留
+
+- **AI 行业资讯日报**的“时间盒”是内置提示词约束，不是环境变量：总时长 ≤ 10 分钟——检索与核对 ≤ 7 分钟、写作 3 分钟；到 8 分钟无论素材多少立即停止检索并按现有合格素材成稿。提示词同时要求并行抓取、官方一手来源优先、媒体独立交叉验证、逐条核对原文链接与发布时间，并按 S/A/B 标注热度及依据。
+- **个人工作周报**默认使用固定邮件格式（【值班问题】/【本周工作】/【下周计划】），标题模板为 `【工作周报】{{owner_name}}-{{date_compact}}`。旧版默认日报 / 周报模板会在启动时自动迁移（仅当各字段仍等于旧默认值，自定义配置保留）。
+- **定时任务产物保留天数**按工作空间设置：`scheduleArtifactRetentionDays`（数据库列 `groups.schedule_artifact_retention_days`），默认 `30`，范围 `0–3650`，`0` 表示不自动清理；在「空间设置 → 工作空间」修改。
+- **清理范围**：后台 sweeper 只处理 `source=schedule` 且创建时间早于保留截止点、且所属任务不处于 `queued/building/reviewing/testing` 的产物；普通任务产物永不自动清理，只能在产物库手动删除 / 批量清理。清理会删除工作区内对应普通文件与产物记录，日志关键字为 `[artifact-retention]`。
+- **删除边界**：仅允许任务工作区内的普通文件（拒绝绝对路径、`..`、符号链接与目录）；工作区外已下载或已分享的副本不受影响。
 
 ## 3. 执行器
 
@@ -92,4 +101,5 @@ bash scripts/setup-builtin-mcp.sh   # 安装 @playwright/mcp + @drawio/mcp 及 C
 - **重置**：停止服务后删除 `data/`（会清空任务、工作空间、角色/MCP/Skills/定价等所有本地状态）；下次启动重新 seed。
 - **日志**：`data/logs/server.log`、`data/logs/server.out`、`data/logs/runtime.log`。
 - **工作区**：`data/workspaces/<TASK>/`；归档任务超过保留期后会清理其 `repos/` 以释放空间，但保留交付物与验收记录。
+- **定时任务与产物迁移（启动时幂等）**：自动补 `groups.schedule_artifact_retention_days` 列（默认 30）；旧默认 AI 日报 / 周报模板升级；历史定时执行编号改为 `SCH-YYYYMMDD-XXXXXX`、同步重命名工作区并回填工作空间 `task_seq`。升级前请先备份 `data/puck.sqlite*`。
 - **不要提交** `.env`、`data/`、`web/dist/`、`server/target/` 或任何凭据。`.gitignore` 已覆盖这些路径。

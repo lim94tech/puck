@@ -3,7 +3,8 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { Icon } from '../components/icons.jsx';
 import { EmptyState, ErrorBox, Markdown, PageHead, Panel, SelectMenu, Spinner, Toggle } from '../components/ui.jsx';
-import { deleteJson, getJson, postJson, putJson, taskHref, useApi } from '../lib/api.js';
+import { deleteJson, executorLabel, fmtInt, getJson, postJson, putJson, roleLabel, taskHref, useApi } from '../lib/api.js';
+import { TraceDrawer } from './trace.jsx';
 
 const PRESET_ICON = { ai_news: 'Newspaper', weekly_report: 'ClipboardList', follow_up: 'BellRing', custom: 'CalendarClock' };
 const WORKFLOWS = [
@@ -63,6 +64,18 @@ function runIcon(status) {
 function firstLine(text, max = 130) {
   const line = String(text || '').replace(/\*\*/g, '').split('\n').map((x) => x.trim()).find(Boolean) || '';
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
+function execReasoning(ar) {
+  if (!ar?.metaCaptured) return '未记录';
+  return ar.reasoning || '默认';
+}
+
+function execNames(ar, key) {
+  if (!ar?.metaCaptured) return '未记录';
+  const v = ar?.[key];
+  if (!Array.isArray(v)) return '未记录';
+  return v.length ? v.join('、') : '无';
 }
 
 function durationText(ms) {
@@ -409,18 +422,18 @@ export function ScheduleEditorView(props) {
                       <div class="field">
                         <label for="sched-title-tpl">任务标题模板</label>
                         <input id="sched-title-tpl" type="text" maxlength="120" placeholder="{{schedule_name}} · {{date}}" value={titleTemplate()} onInput={(e) => setTitleTemplate(e.currentTarget.value)} />
-                        <span class="field-hint">固定标题不会随进展被 AI 改写；支持 <code>{'{{date}}'}</code>、<code>{'{{week_start}}'}</code>、<code>{'{{week_end}}'}</code>、<code>{'{{schedule_name}}'}</code>。</span>
+                        <span class="field-hint">固定标题不会随进展被 AI 改写；支持 <code>{'{{date}}'}</code>、<code>{'{{date_compact}}'}</code>、<code>{'{{week_start}}'}</code>、<code>{'{{week_end}}'}</code>、<code>{'{{schedule_name}}'}</code>、<code>{'{{owner_name}}'}</code>。</span>
                       </div>
 
                       <div class="field">
                         <label for="sched-prompt">执行指令（交给 Agent 的提示词）</label>
                         <textarea id="sched-prompt" rows={9} placeholder="例如：检索过去 24 小时的 AI 行业资讯并按模板写入 answer.md" value={prompt()} onInput={(e) => setPrompt(e.currentTarget.value)} />
-                        <span class="field-hint">可用变量：<code>{'{{date}}'}</code>、<code>{'{{window_start}}'}</code>、<code>{'{{window_end}}'}</code>、<code>{'{{week_start}}'}</code>、<code>{'{{week_end}}'}</code>、<code>{'{{schedule_name}}'}</code>、<code>{'{{owner_name}}'}</code>、<code>{'{{data}}'}</code>。</span>
+                        <span class="field-hint">可用变量：<code>{'{{date}}'}</code>、<code>{'{{date_compact}}'}</code>、<code>{'{{window_start}}'}</code>、<code>{'{{window_end}}'}</code>、<code>{'{{week_start}}'}</code>、<code>{'{{week_end}}'}</code>、<code>{'{{schedule_name}}'}</code>、<code>{'{{owner_name}}'}</code>、<code>{'{{data}}'}</code>。</span>
                       </div>
 
                       <div class="field">
                         <label for="sched-output-tpl">固定输出模板 <span class="optional">作为必须遵守的结构注入</span></label>
-                        <textarea id="sched-output-tpl" class="sched-template-textarea" rows={11} placeholder="## 一、本周概览&#10;- ……&#10;## 二、重点工作与产出&#10;……" value={outputTemplate()} onInput={(e) => setOutputTemplate(e.currentTarget.value)} />
+                        <textarea id="sched-output-tpl" class="sched-template-textarea" rows={11} placeholder="**【值班问题】**&#10;暂无&#10;&#10;**【本周工作】**&#10;-专项&#10;1. **项目名**&#10;   a. 事项，结果/阶段，下一步&#10;&#10;-非专项&#10;1. **平台/职责**&#10;   a. 事项，结果/阶段&#10;&#10;**【下周计划】**&#10;1. 可交付事项" value={outputTemplate()} onInput={(e) => setOutputTemplate(e.currentTarget.value)} />
                         <span class="field-hint">每次运行都会把模板附在指令末尾；可编辑模板内容，但建议保留稳定的章节结构。</span>
                       </div>
                     </Show>
@@ -564,6 +577,8 @@ export function SchedulesView(props) {
   const [runsLoading, setRunsLoading] = createSignal(false);
   const [runsError, setRunsError] = createSignal('');
   const [expandedRun, setExpandedRun] = createSignal(null);
+  const [execRun, setExecRun] = createSignal(null);
+  const [execGroup, setExecGroup] = createSignal('');
 
   const total = () => Number(stats().total ?? schedules().length);
   const enabledCount = () => Number(stats().enabled ?? 0);
@@ -598,6 +613,8 @@ export function SchedulesView(props) {
   function resetRunsView() {
     setDeleteTarget(null);
     setExpandedRun(null);
+    setExecRun(null);
+    setExecGroup('');
     setRunsPage(1);
     setRunsStatus('');
     setRuns([]);
@@ -765,6 +782,11 @@ export function SchedulesView(props) {
 
   function openTask(run) {
     props.navigate?.(taskHref(run.taskCode, run.taskGroupId || run.taskGroupSlug));
+  }
+
+  function openExecution(agentRun, scheduleRun) {
+    setExecGroup(scheduleRun?.taskGroupSlug || scheduleRun?.taskGroupId || '');
+    setExecRun(agentRun);
   }
 
   function statusOptions() {
@@ -994,8 +1016,43 @@ export function SchedulesView(props) {
                                       </For>
                                     </div>
                                   </Show>
+                                  <Show when={r.executionRuns?.length} fallback={
+                                    <Show when={r.status === 'running'}>
+                                      <div class="srun-exec-empty"><Icon name="LoaderCircle" size={12} class="spin" /> Agent 启动中，执行过程稍后出现…</div>
+                                    </Show>
+                                  }>
+                                    <div class="srun-exec">
+                                      <div class="srun-exec-head">
+                                        <span><Icon name="Activity" size={13} /> 执行过程</span>
+                                        <em>共 {r.executionRuns.length} 次 Agent 运行 · 思考链 / 工具调用 / MCP / Skill</em>
+                                      </div>
+                                      <For each={r.executionRuns}>
+                                        {(ar) => (
+                                          <div class="srun-exec-row">
+                                            <div class="srun-exec-main">
+                                              <div class="srun-exec-line">
+                                                <span class="srun-exec-role">{roleLabel(ar.role)}</span>
+                                                <span class="srun-exec-chip">{executorLabel(ar.executor)}</span>
+                                                <Show when={ar.model}><span class="srun-exec-chip mono">{ar.model}</span></Show>
+                                                <span class="srun-exec-chip">思考强度 {execReasoning(ar)}</span>
+                                                <span class="srun-exec-chip">{ar.toolCalls == null ? '工具 —' : `工具 ${ar.toolCalls} 次`}</span>
+                                                <span class="srun-exec-chip">思考 {fmtInt(ar.thoughtChars || 0)} 字</span>
+                                              </div>
+                                              <div class="srun-exec-env">
+                                                <span><b>MCP</b>：{execNames(ar, 'mcpServers')}</span>
+                                                <span><b>Skills</b>：{execNames(ar, 'skills')}</span>
+                                              </div>
+                                            </div>
+                                            <button type="button" class="btn btn-ghost btn-sm srun-exec-btn" onClick={() => openExecution(ar, r)}>
+                                              <Icon name="Activity" size={13} /> 查看执行过程
+                                            </button>
+                                          </div>
+                                        )}
+                                      </For>
+                                    </div>
+                                  </Show>
                                   <div class="run-foot">
-                                    <span>计划 {r.scheduledForLabel} · 开始 {r.startedAtLabel}{r.finishedAtLabel ? ` · 结束 ${r.finishedAtLabel}` : ''}{r.durationMs != null ? ` · 耗时 ${durationText(r.durationMs)}` : ''}</span>
+                                    <span>计划 {r.scheduledForLabel} · 开始 {r.startedAtLabel}{r.finishedAtLabel ? ` · 结束 ${r.finishedAtLabel}` : ''}{r.durationMs != null ? ` · 耗时 ${durationText(r.durationMs)}` : ''}{r.requesterName ? ` · 发起人 ${r.requesterName}` : ''}</span>
                                     <Show when={r.taskCode && ['waiting_input', 'failed'].includes(r.status)}>
                                       <button type="button" class="btn btn-ghost btn-sm" onClick={() => openTask(r)}><Icon name="MessageCircle" size={13} /> 去处理</button>
                                     </Show>
@@ -1027,6 +1084,9 @@ export function SchedulesView(props) {
             </section>
           </div>
         </Show>
+      </Show>
+      <Show when={execRun()}>
+        {(run) => <TraceDrawer run={run} group={execGroup()} onClose={() => setExecRun(null)} />}
       </Show>
     </div>
   );

@@ -7,6 +7,7 @@
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
+use std::time::Duration;
 
 use crate::db::*;
 use crate::pipeline::start_pipeline;
@@ -177,10 +178,16 @@ pub fn create_task(
     repo_ids: Option<&Vec<String>>,
     workflow: Option<&str>,
     project_id: Option<&str>,
+    code_override: Option<&str>,
 ) -> Value {
     let cfg = &state.cfg;
     let id = new_id("task");
-    let code = next_task_code(conn, cfg, gid);
+    // Scheduled executions use their own SCH-* execution code and never consume the
+    // workspace task sequence (PUCK-xx etc.). Other tasks keep the normal allocator.
+    let code = match code_override.map(|x| x.trim()).filter(|x| !x.is_empty()) {
+        Some(c) => c.chars().filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-' || *ch == '_').collect::<String>(),
+        None => next_task_code(conn, cfg, gid),
+    };
     let workspace = cfg.workspace_root.join(&code);
     let _ = std::fs::create_dir_all(&workspace);
     let ts = now_ms();
@@ -330,7 +337,7 @@ pub fn build_workflow_classifier_prompt(prompt: &str) -> String {
 可选工作流：
 - answer · 快速问答 / 调研（仅 Builder）：用户要的是只读问答、答疑、解释、概念/代码逻辑/代码位置查找、知识问答、轻量调研或现状说明；只需要直接回答问题或产出简短答案/调研报告，不需要改代码、不需要独立评审或验收。例：「帮我找一下这个指标上报的逻辑代码位置」「解释一下 xxx 是什么」「调研一下 xxx 现状」→ answer。
 - review · 评审 / 巡检（仅 Reviewer）：用户要评审、审查、CR 一段代码/分支/方案/文档，或做运维巡检、监控数据核查、只读分析并给出评审/巡检报告；不需要改代码。例：「帮我 CR 一下这个分支」「巡检一下这些服务的连接数」→ review。
-- diagnose · 定位 / 排查（定位 → 按需修复）：用户报告问题/故障/异常，要查根因、复现、收集证据、做根因分析，先只读定位再决定是否修复；重点是其当前要的产出是「诊断结论 / 根因报告与证据」，不是马上改代码。例：「帮我查一下这个接口 500 的根因」「定位一下这个任务为什么失败，先别改代码」→ diagnose。
+- diagnose · 定位 / 排查（定位 → 按需修复）：用户报告问题/故障/异常，要查根因、复现、收集证据、做根因分析，先只读定位再决定是否修复；重点是其当前要的产出是「诊断结论 / 根因报告与证据」，不是马上改代码。例：「帮我查一下这个接口 500 的根因」「定位一下这个任务为什么失败，先别改代码」「排查一下这个服务为什么变慢，只查不改」「同步的数据量这两天跌没了，查一下什么情况」→ diagnose。
 - doc · 文档 / 方案 / 操作（Builder → Reviewer）：用户要编写或修订一份文档 / 方案 / 报告 / 说明 / PRD，**或**要求执行一次真实的运维 / 平台写操作（重启服务、清理数据、调整配置等，需 Builder 实际动手执行并回读结果作为证据、Reviewer 只读复核）。这两类工作结构相同（Builder → Reviewer，默认无 Tester / E2E）。例：「写一份 Q4 复盘报告」「整理一份使用说明」「重启一下测试服务」→ doc；只读巡检 / 查状态 / 看监控 → review；要改代码仓库 → dev。
 - dev · 开发（方案→审核→开发→Code Review→验收）：用户要实现功能、修 bug、重构、写脚本/工具、修改代码或配置，需要真正落地代码改动。例：「实现 xxx 功能」「修复 xxx bug」「写个脚本」「重构 xxx」→ dev。
 - standard · 标准交付（Builder→Reviewer→Tester）：其他需要完整三角色交付、且不属于上面五类的内容；不确定时兜底选 standard。
@@ -444,8 +451,32 @@ async fn ask_main_classifier(state: &AppState, gid: &str, prompt: String, run_pr
 }
 
 pub async fn classify_workflow_semantic(state: &AppState, gid: &str, prompt: &str) -> Result<Value, String> {
-    let raw = ask_main_classifier(state, gid, build_workflow_classifier_prompt(prompt), "wfclassify").await?;
-    parse_workflow_decision(&raw).ok_or_else(|| format!("工作流分类输出无法解析：{}", trunc_chars(&raw, 140)))
+    let prompt_text = build_workflow_classifier_prompt(prompt);
+    // One retry before giving up: a transient CLI/model stall (e.g. the classifier returning
+    // no output within the idle window) should not immediately drop the task to keyword
+    // fallback. Both attempts are logged so a real outage stays visible.
+    let mut last_err = String::new();
+    for attempt in 1..=2 {
+        let started = now_ms();
+        match ask_main_classifier(state, gid, prompt_text.clone(), "wfclassify").await {
+            Ok(raw) => {
+                eprintln!("[workflow-classify] attempt {}/2 finished in {}ms: {}", attempt, now_ms() - started, trunc_chars(&raw.replace('\n', " "), 240));
+                match parse_workflow_decision(&raw) {
+                    Some(d) => return Ok(d),
+                    None => {
+                        last_err = format!("工作流分类输出无法解析：{}", trunc_chars(&raw, 140));
+                        eprintln!("[workflow-classify] attempt {}/2 unparseable: {}", attempt, last_err);
+                    }
+                }
+            }
+            Err(e) => {
+                last_err = e;
+                eprintln!("[workflow-classify] attempt {}/2 failed after {}ms: {}", attempt, now_ms() - started, last_err);
+            }
+        }
+        if attempt == 1 { tokio::time::sleep(Duration::from_millis(800)).await; }
+    }
+    Err(last_err)
 }
 
 pub async fn preview_auto_workflow_semantic(state: &AppState, gid: &str, prompt: &str, patch: Option<&Map<String, Value>>, semantic: bool) -> Result<Value, String> {
@@ -550,7 +581,7 @@ pub async fn create_task_from_panel_in_group(state: &AppState, prompt: &str, tit
         let conn = state.db.lock().unwrap();
         let requester = json!({"userId": state.cfg.owner_username, "name": state.cfg.owner_name});
         let create_pid = if panel_project_source == "explicit" { panel_project.as_deref() } else { None };
-        let task = create_task(state, &conn, &gid, clean, ai_title.as_deref(), &requester, "panel", repo_ids, explicit_wf.as_deref(), create_pid);
+        let task = create_task(state, &conn, &gid, clean, ai_title.as_deref(), &requester, "panel", repo_ids, explicit_wf.as_deref(), create_pid, None);
         let tid = task_id(&task);
         if panel_project_source == "semantic" {
             if let Some(pid) = &panel_project {

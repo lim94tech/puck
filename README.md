@@ -5,21 +5,27 @@
 [English](README.en.md) · [文档](docs/README.md) · [MIT License](LICENSE)
 
 > 本仓库是 Puck 的**开源自托管版**：保留了通用的多 Agent 交付工作台、任务/工作流/阶段引擎、四类 CLI 执行器、MCP/Skills、代码库与项目、E2E 验证、产物库、用量与定价、反馈与归档等能力；不包含任何公司内部聊天平台、内部工单/发布审计或内部服务集成。
+>
+> **GitHub 同步约定**：Puck 上游主仓（内部全功能版）的每次修改，除纯内部专属集成外，都必须在同一次工作中同步到本开源仓并推送到 GitHub `main`：完成开源适配（移除内部集成、内部链接与内部数据）、通过测试与 CI。只改上游、不同步本仓库的提交视为未完成。详见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 的「上游同步 / 发布流程」。
 
 ## 能力一览
 
 - **多角色交付流水线**：`Builder → Reviewer → Tester`，独立角色会话、`VERDICT: PASS/FAIL` 门禁、失败自动返工、人工确认门、退回修改、重试、停止。
-- **可编辑工作流**：内置 `standard / dev / review / doc / answer / diagnose` 六条工作流；支持阶段流程画布编辑、门禁开关、最大返工轮次、自动识别规则与试匹配。
-- **定时任务**：侧栏「任务 → 定时任务」（`#/schedules`）——每天 / 工作日 / 每周固定日 / 每周最后工作日 / 5 段 Cron（北京时间，节假日含调休补班）；任务模式自动执行并产出交付物（不生成任务卡片、不占待办，恒自动签收），提醒模式确定性汇总待跟进事项；内置 AI 行业资讯日报、个人工作周报、待跟进提醒、自定义 4 模板；主从布局 + 整页编辑，执行记录默认每页 8 条分页并支持状态筛选。
+- **可编辑工作流**：内置 `standard / dev / review / doc / answer / diagnose` 六条工作流；支持阶段流程画布编辑、门禁开关、最大返工轮次、自动识别规则与试匹配。自动识别语义优先，语义分类失败会重试一次再回退项目默认与关键词规则；排查类关键词覆盖「什么情况 / 怎么回事 / 排查问题 / 帮我排查」等常见表述（裸「排查」不收录）。
+- **执行中**：侧栏「任务 → 执行中」（`#/running`）实时列出正在执行的普通任务与定时任务，直接显示当前角色、CLI、模型、思考强度、MCP、Skills、工具次数与思考字数，一键打开执行过程 trace，无需先进入任务详情。运行环境元数据在 run 创建时即落库；历史运行缺少元数据时显示「未记录」。
+- **定时任务**：侧栏「任务 → 定时任务」（`#/schedules`）——每天 / 工作日 / 每周固定日 / 每周最后工作日 / 5 段 Cron（北京时间，节假日含调休补班）；任务模式自动执行并产出交付物（不生成任务卡片、不占待办，恒自动签收），提醒模式确定性汇总待跟进事项；内置 AI 行业资讯日报（六大板块 + 官方源优先 + S/A/B 热度 + 时间盒与信源校验）、个人工作周报（固定邮件格式【值班问题】【本周工作】【下周计划】）、待跟进提醒、自定义 4 模板；定时执行使用独立 `SCH-YYYYMMDD-XXXXXX` 执行编号、不消耗工作空间任务序号，执行记录展示每次 Agent 运行的角色 / CLI / 模型 / 思考强度 / MCP / Skills / 工具与思考统计并支持一键查看执行过程；旧版默认日报 / 周报模板启动自动迁移；主从布局 + 整页编辑，执行记录默认每页 8 条分页并支持状态筛选。
 - **真实 Stage Engine**：工作流会编译为可执行阶段计划，落盘 `task_stages / stage_attempts / decision_requests`；支持需求对齐与确认门、方案确认门、诊断结论门、部署门、E2E 豁免、运行中插话（interrupt_resume）。
 - **四类 Coding Agent 执行器**：DSH ACP、opencode ACP、pi RPC、Codex CLI；每个角色可独立配置执行器、模型与思考强度；统一支持平台 MCP 与 Skills。
 - **平台 MCP / Skills**：按工作空间维护 HTTP / stdio MCP 与多文件 Skills；支持 MCP 握手测试、密钥脱敏、运行时导入与物化；检测到 `playwright-mcp` / `drawio-mcp` 时自动 seed 为内置能力。
 - **项目与代码库**：登记 Git 仓库 / 本地路径，按仓库、关键词或主 Agent 语义自动归属项目；支持 `local` 与 `deploy` 两种 E2E 模式。
 - **真实 E2E 验证**：`puck.verify.json` + `./puck-verify up/status/logs/test/report/down`，支持 host 进程或 Docker Compose 隔离环境、随机端口、Playwright 浏览器测试、截图/日志/trace 证据与 `verification/report.json` 门禁。
 - **交付契约**：Builder 阶段可声明 `git_branch` 交付要求，引擎真实校验分支、提交、改动文件、代码/文档占比以及远端是否已 push。
+- **多格式产物预览**：产物库、独立阅读页（`#/preview/...`）与任务详情共用可视化预览——Markdown、JSON/YAML/TOML 折叠树、图片、draw.io，以及 Word（`.docx`）、Excel（`.xlsx`/`.xls`）、PPT（`.pptx`）、PDF、HTML、CSV、TSV；Office/PDF 解析器按需懒加载，二进制原件通过 `?raw=1` 内联读取；预览面板全宽 / 全高，任务内单滚动与预览防抖，Word 自适应缩放，`ResizeObserver` 回调使用 `requestAnimationFrame` 调度。
+- **产物库与清理**：普通任务产物 / 定时任务产物两个互斥 tab（来源分离），支持按任务类型（工作流）、任务状态、产物分类、文件类型、时间与关键词筛选；单份删除与按条件批量清理（后端 dry-run 预览匹配数、预计释放空间与示例，二次确认后执行，失败项列明原因）。定时任务产物按工作空间保留天数 `scheduleArtifactRetentionDays`（默认 30，`0`=不自动清理）后台清理，普通任务产物仅手动清理；删除只允许任务工作区内的普通文件。
 - **产物与运行记录**：交付物/验收记录自动归档、在线阅读与下载、运行 trace（思考 / 工具 / 命令 / 输出）、Token 与成本统计、模型单价（含峰谷价）与重算。
 - **会话与交接**：主 Agent Session、任务 Session、每角色 Agent Session、上下文阈值 handoff、轮替链。
 - **工作空间与运营**：工作空间隔离、任务编号前缀、Logo、自动归档、归档工作区磁盘回收、共享 Git 对象缓存、平台级反馈池。
+- **工作台导航**：侧栏固定顶部（品牌 / 空间切换）、中部菜单独立滚动、底部反馈 / 运行时状态 / 用户信息固定；一级菜单强化标题层级与图标，新建任务移入「任务」子菜单；桌面端（≥961px）可收起为 80px 图标 rail（空间切换只保留独立无框 Logo），移动端保持抽屉；设置分组统一命名为「空间设置」。
 - **单进程/双进程皆可**：默认 Platform（`puck-server`）与 Runtime（`puck-runtime`）分离；`PUCK_RUNTIME_URL=local` 可单进程运行。
 
 ## 架构
@@ -98,8 +104,9 @@ PUCK_BASE=http://127.0.0.1:8000 node scripts/smoke.mjs
 最小配置见 [.env.example](.env.example)：`PORT`、`PUCK_OWNER_NAME`、`PUCK_RUNTIME_URL`、`DSH_BIN` 等。完整环境变量、执行器认证、MCP/Skills 与内置 MCP 安装说明见 [配置文档](docs/CONFIGURATION.md)。
 
 - 运行数据默认位于 `data/`；可用 `PUCK_DATA_DIR`、`PUCK_WORKSPACE_ROOT`、`PUCK_WEB_DIST` 覆盖。
-- 默认工作空间为 `default`（任务编号前缀 `PUCK`，如 `PUCK-1`）；可在工作台「设置 → 工作空间」中修改或新建工作空间。
-- 模型单价在「设置 / 用量」页面维护；默认带执行器级估算价，DeepSeek 模型支持峰谷价与节假日日历。
+- 默认工作空间为 `default`（任务编号前缀 `PUCK`，如 `PUCK-1`）；可在工作台「空间设置 → 工作空间」中修改或新建工作空间。
+- 模型单价在「用量」页面维护；默认带执行器级估算价，DeepSeek 模型支持峰谷价与节假日日历。
+- 定时任务产物保留天数在「空间设置 → 工作空间」设置（默认 30 天，`0`=不自动清理，范围 0–3650）；后台清理间隔 `PUCK_ARTIFACT_RETENTION_INTERVAL_MS` 默认 1 小时（服务启动约 15 秒后首轮），普通任务产物仅手动清理。详见 [配置文档](docs/CONFIGURATION.md)。
 
 ## 内置工作流
 
@@ -112,7 +119,7 @@ PUCK_BASE=http://127.0.0.1:8000 node scripts/smoke.mjs
 | `answer` | Builder | 快速问答、答疑、现状说明、轻量调研 |
 | `diagnose` | Builder 定位 → Reviewer 复核 → 是否跟进修复（你）→ 修复分支（可选） | 故障/异常根因分析 |
 
-`auto` 为可配置的自动识别：优先由主 Agent 做语义判定，再回退到项目默认工作流与关键词规则。每个角色可单独配置指令、执行器、模型与思考强度。详见 [工作流与阶段引擎](docs/WORKFLOWS.md)。
+`auto` 为可配置的自动识别：优先由主 Agent 做语义判定，语义分类失败自动重试一次，再回退到项目默认工作流与关键词规则；排查类兜底关键词覆盖「什么情况 / 怎么回事 / 排查问题」等表述（裸「排查」不收录）。每个角色可单独配置指令、执行器、模型与思考强度。详见 [工作流与阶段引擎](docs/WORKFLOWS.md)。
 
 ## 执行器
 
@@ -166,10 +173,18 @@ puck/
 - [docs/SCHEDULED_TASKS.md](docs/SCHEDULED_TASKS.md) — 定时任务：规则/模板/执行记录/API 与限制
 - [docs/EXECUTORS.md](docs/EXECUTORS.md) — 四类 CLI 执行器的接入与能力差异
 - [docs/VERIFICATION.md](docs/VERIFICATION.md) — E2E 验证、puck-verify 与报告门禁
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 本地开发、测试、调试与发布检查
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 本地开发、测试、调试、上游同步与发布检查
 - [docs/API.md](docs/API.md) — HTTP API 概览
 - [web/README.md](web/README.md) — 前端开发说明
 - [CONTRIBUTING.md](CONTRIBUTING.md) / [SECURITY.md](SECURITY.md) / [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
+## 同步与发布
+
+本仓库是 Puck 的 GitHub 开源发布仓（[lim94tech/puck](https://github.com/lim94tech/puck)，`main` 分支）。
+
+- Puck 上游主仓（内部全功能版）每次修改完成后，除纯内部专属集成外，**必须**同步到本开源仓并推送到 GitHub `main`；只改上游、不同步本仓库的提交视为未完成。
+- 同步时必须做开源适配：移除内部专属集成、内部链接 / 内部数据与内部报告，保留通用能力、界面与测试；同步后运行后端 / 前端测试与构建，并通过 GitHub Actions CI。
+- 目录映射、适配规则、验证命令与推送 / CI 检查清单见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 的「上游同步 / 发布流程」；外部贡献者请直接向本仓库提交 PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 许可证
 

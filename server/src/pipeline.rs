@@ -357,16 +357,18 @@ pub async fn run_subagent(state: &AppState, id_or_code: &str, body: &Value) -> R
 // ---------------------------------------------------------------------------
 // Artifacts
 // ---------------------------------------------------------------------------
-const TEXT_EXT: [&str; 22] = [".md", ".txt", ".json", ".csv", ".html", ".htm", ".xml", ".yaml", ".yml", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".sh", ".css", ".log", ".sql", ".go", ".rs"];
+const TEXT_EXT: &[&str] = &[".md", ".txt", ".json", ".jsonc", ".csv", ".tsv", ".html", ".htm", ".xml", ".yaml", ".yml", ".toml", ".drawio", ".dio", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".sh", ".css", ".log", ".sql", ".go", ".rs"];
 const SKIP_DIRS: [&str; 12] = [".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".DS_Store", "dist", "build", "repos", ".agents", ".agents-home"];
 
 fn artifact_kind(name: &str) -> &'static str {
     let lower = name.to_lowercase();
     let ext = Path::new(&lower).extension().and_then(|e| e.to_str()).map(|e| format!(".{}", e)).unwrap_or_default();
     match ext.as_str() {
-        ".md" => "markdown", ".pptx" | ".ppt" | ".key" => "slides", ".xlsx" | ".xls" | ".csv" => "sheet",
-        ".docx" | ".doc" | ".pdf" | ".rtf" => "document", ".png" | ".jpg" | ".jpeg" | ".gif" | ".webp" | ".svg" => "image",
-        ".js" | ".ts" | ".tsx" | ".jsx" | ".py" | ".go" | ".java" | ".sh" | ".html" | ".css" | ".json" => "code",
+        ".md" => "markdown", ".pptx" => "pptx", ".ppt" | ".key" => "slides", ".xlsx" | ".xls" => "xlsx", ".csv" => "csv", ".tsv" => "tsv",
+        ".docx" => "docx", ".doc" | ".rtf" => "document", ".pdf" => "pdf", ".html" | ".htm" => "html",
+        ".png" | ".jpg" | ".jpeg" | ".gif" | ".webp" | ".svg" | ".bmp" | ".avif" => "image",
+        ".json" | ".jsonc" => "json", ".yaml" | ".yml" => "yaml", ".toml" => "toml", ".drawio" | ".dio" => "drawio",
+        ".js" | ".ts" | ".tsx" | ".jsx" | ".py" | ".go" | ".java" | ".sh" | ".html" | ".css" => "code",
         _ if TEXT_EXT.contains(&ext.as_str()) => "text", _ => "file",
     }
 }
@@ -704,6 +706,21 @@ pub async fn run_agent(state: &AppState, task: &Value, role: &str, prompt: Strin
     let tid = task_id(task);
     let rt = { let conn = state.db.lock().unwrap(); role_runtime(&conn, task, role) };
     let prep = prepare_task_runtime(state, task).await?;
+    // Persist the run environment with the run so scheduled-task execution details and the
+    // trace drawer can show who executed it (role), CLI, model, thinking effort, MCP servers
+    // and skills even while the run is still in flight.
+    let mcp_names: Vec<String> = {
+        let conn = state.db.lock().unwrap();
+        crate::resources::acp_mcp_servers(&conn, &rt.gid).into_iter()
+            .filter_map(|s| s.get("name").and_then(|v| v.as_str()).map(|n| n.to_string()))
+            .collect()
+    };
+    let skill_names = prep.skill_names.clone();
+    let initial_meta = json!({
+        "executor": rt.executor.clone(), "model": rt.model.clone(),
+        "reasoning": rt.reasoning.clone(),
+        "mcpServers": mcp_names.clone(), "skills": skill_names.clone(),
+    });
     let (mut session, mut final_prompt, handoff_prefix) = {
         let conn = state.db.lock().unwrap();
         let sess = get_or_create_session(&conn, task, role, &rt);
@@ -724,8 +741,8 @@ pub async fn run_agent(state: &AppState, task: &Value, role: &str, prompt: Strin
     let ext_before = session.get("external_session_id").and_then(|v| v.as_str()).map(|x| x.to_string());
     {
         let conn = state.db.lock().unwrap();
-        let _ = conn.execute("INSERT INTO runs(id, task_id, session_id, role, status, prompt, started_at, input_kind, external_session_id) VALUES(?,?,?,?,?,?,?,?,?)",
-            rusqlite::params![run_id, tid, s(&session, "id"), role, "running", final_prompt, started_at, input_kind, ext_before]);
+        let _ = conn.execute("INSERT INTO runs(id, task_id, session_id, role, status, prompt, started_at, input_kind, external_session_id, executor, model, meta) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            rusqlite::params![run_id, tid, s(&session, "id"), role, "running", final_prompt, started_at, input_kind, ext_before, rt.executor.clone(), rt.model.clone(), initial_meta.to_string()]);
         add_event(&conn, &tid, "run_started", &format!("{} 开始运行（{}{}）", role, input_kind, if rt.executor != "dsh-acp" { format!(" · {}", rt.executor) } else { String::new() }), Some(json!({"runId": run_id, "role": role, "sessionId": s(&session, "id"), "inputKind": input_kind, "executor": rt.executor})));
         touch_task(&conn, &tid);
     }
@@ -798,6 +815,7 @@ pub async fn run_agent(state: &AppState, task: &Value, role: &str, prompt: Strin
                     "modelProvider": if effective_provider.is_empty() { Value::Null } else { json!(effective_provider) },
                     "executor": rt.executor, "approval": if rt.executor == "dsh-acp" { "auto-allow (trusted local workspace)" } else if rt.executor == "codex-cli" { "bypass (dangerously-bypass-approvals-and-sandbox)" } else { "executor-default" },
                     "handoffPrefix": handoff_prefix, "toolCalls": result.tools.len(), "thoughtChars": chars_len(&result.thought),
+                    "reasoning": rt.reasoning.clone(), "mcpServers": mcp_names.clone(), "skills": skill_names.clone(),
                     "tokens": {"input": in_tok, "output": out_tok, "cached": cached_tok, "thought": thought_tok, "total": total_tok, "costUsd": cost.cost_usd, "costCny": cost.cost_cny, "costCurrency": &cost.currency},
                     "pricingSource": &cost.pricing_source, "pricingTier": &cost.tier, "pricingCurrency": &cost.currency,
                 });
@@ -819,7 +837,7 @@ pub async fn run_agent(state: &AppState, task: &Value, role: &str, prompt: Strin
             let cancelled = { let conn = state.db.lock().unwrap(); get_task(&conn, &tid).map(|t| s(&t, "status") == "cancelled").unwrap_or(false) };
             {
                 let conn = state.db.lock().unwrap();
-                let _ = conn.execute("UPDATE runs SET status=?, error=?, ended_at=?, meta=? WHERE id=?", rusqlite::params![if cancelled { "cancelled" } else { "failed" }, trunc_chars(&err, 1000), now_ms(), json!({"model": rt.model, "executor": rt.executor}).to_string(), run_id]);
+                let _ = conn.execute("UPDATE runs SET status=?, error=?, ended_at=?, meta=? WHERE id=?", rusqlite::params![if cancelled { "cancelled" } else { "failed" }, trunc_chars(&err, 1000), now_ms(), json!({"model": rt.model, "executor": rt.executor, "reasoning": rt.reasoning.clone(), "mcpServers": mcp_names.clone(), "skills": skill_names.clone()}).to_string(), run_id]);
                 add_event(&conn, &tid, "run_failed", &format!("{} 运行{}：{}", role, if cancelled { "已取消" } else { "失败" }, trunc_chars(&err, 300)), Some(json!({"runId": run_id, "role": role, "executor": rt.executor})));
                 touch_task(&conn, &tid);
             }
@@ -1690,7 +1708,7 @@ pub fn init_auto_archiver(state: &AppState) {
 /// requirements are dropped (run and event history is kept), active Agent sessions are
 /// archived so the restarted pipeline must create **new sessions**, and a fresh pipeline is
 /// started → **new runs** under the new workflow snapshot.
-fn workflow_type_label(id: &str) -> String {
+pub(crate) fn workflow_type_label(id: &str) -> String {
     match id {
         "standard" => "标准交付",
         "dev" => "开发",
@@ -1849,7 +1867,7 @@ fn strip_agent_markup(raw: &str) -> String {
 /// list every file with its size and preview link.
 fn strip_file_list_clauses(text: &str) -> String {
     if text.trim().is_empty() { return String::new(); }
-    let exts = "md|xlsx|pptx|html|csv|json|pdf|png|jpg|jpeg|zip|py|txt|docx";
+    let exts = "md|xlsx|pptx|html|csv|tsv|json|pdf|png|jpg|jpeg|zip|py|txt|docx";
     let pat = format!(r"(^|[。；;！？\s])\*{{0,2}}(?:交付文件|交付物|更新文件|修改文件|产出文件|变更文件)\*{{0,2}}\s*[:：]\s*(?:`[^`\n]+`|[^\s。；;，,]+\.(?:{exts}))(?:[、,，和及\s]*(?:`[^`\n]+`|[^\s。；;，,]+\.(?:{exts})))*[。；;]?");
     match regex::Regex::new(&pat) {
         Ok(re) => re.replace_all(text, "$1").to_string(),
@@ -1857,7 +1875,7 @@ fn strip_file_list_clauses(text: &str) -> String {
     }
 }
 
-const FILE_EXTS: [&str; 14] = [".md", ".xlsx", ".pptx", ".html", ".csv", ".json", ".pdf", ".png", ".jpg", ".jpeg", ".zip", ".py", ".txt", ".docx"];
+const FILE_EXTS: [&str; 15] = [".md", ".xlsx", ".pptx", ".html", ".csv", ".tsv", ".json", ".pdf", ".png", ".jpg", ".jpeg", ".zip", ".py", ".txt", ".docx"];
 
 /// True when a line/bullet is nothing but file names (e.g. `` `answer.md`、`status.md` ``).
 fn is_pure_file_list(item: &str) -> bool {
@@ -2420,6 +2438,24 @@ mod delivery_format_tests {
         let out2 = format_delivery_summary(raw2, 600);
         assert!(!out2.contains("{\"a\":1}"), "got: {}", out2);
         assert!(out2.contains("**要点**\n- ok"));
+    }
+}
+
+#[cfg(test)]
+mod artifact_kind_tests {
+    use super::*;
+
+    #[test]
+    fn common_office_tabular_and_web_formats_are_recognized() {
+        assert_eq!(artifact_kind("report.docx"), "docx");
+        assert_eq!(artifact_kind("budget.xlsx"), "xlsx");
+        assert_eq!(artifact_kind("deck.pptx"), "pptx");
+        assert_eq!(artifact_kind("manual.pdf"), "pdf");
+        assert_eq!(artifact_kind("plan.csv"), "csv");
+        assert_eq!(artifact_kind("checks.tsv"), "tsv");
+        assert_eq!(artifact_kind("page.html"), "html");
+        assert!(TEXT_EXT.contains(&".tsv"));
+        assert!(is_pure_file_list("`checks.tsv`"));
     }
 }
 

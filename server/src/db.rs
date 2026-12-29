@@ -1009,6 +1009,9 @@ CREATE INDEX IF NOT EXISTS idx_schedule_runs_status ON schedule_runs(status, sta
     // Per-workspace auto-archive retention: done/cancelled tasks older than this many days
     // are swept into the archived terminal state. Configurable in 工作空间设置.
     add_col(conn, "groups", "auto_archive_days", "auto_archive_days INTEGER NOT NULL DEFAULT 7");
+    // Scheduled-task artifacts are retained for this many days and then swept (0 = keep
+    // forever). Normal task artifacts are only removed through the explicit cleanup dialog.
+    add_col(conn, "groups", "schedule_artifact_retention_days", "schedule_artifact_retention_days INTEGER NOT NULL DEFAULT 30");
     // Runtime-host executor CLI availability/version snapshot (JSON array, see cli_probe.rs).
     add_col(conn, "runtimes", "cli_info", "cli_info TEXT");
     // diagnose workflow: stages owned by a branch (`fix` = only runs when the user confirms

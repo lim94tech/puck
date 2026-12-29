@@ -210,7 +210,7 @@ pub fn default_auto_workflow_config() -> Value {
     json!({
         "rules": [
             {"workflow": "review", "keywords": ["code review", "code-review", "codereview", "代码审查", "代码评审", "代码走查", "评审", "审查", "走查", "review", "cr", "巡检", "运维巡检", "健康巡检", "监控巡检", "数据巡检"]},
-            {"workflow": "diagnose", "keywords": ["根因", "根因分析", "定位原因", "定位一下", "问题定位", "排查一下", "排查原因", "查一下原因", "查清原因", "原因分析", "故障分析", "先定位", "只查不改", "诊断一下"]},
+            {"workflow": "diagnose", "keywords": ["根因", "根因分析", "定位原因", "定位一下", "问题定位", "排查一下", "排查原因", "排查问题", "排查故障", "排查异常", "问题排查", "排查下", "帮我排查", "帮忙排查", "什么情况", "怎么回事", "什么原因", "啥情况", "咋回事", "查一下为什么", "查下为什么", "看看为什么", "看下为什么", "查一下原因", "查查原因", "查清原因", "原因分析", "故障分析", "先定位", "只查不改", "诊断一下"]},
             {"workflow": "dev", "keywords": ["开发", "实现", "修复", "重构", "写代码", "bug", "新功能", "feature"]},
             {"workflow": "answer", "keywords": ["问答", "解释", "是什么", "为什么", "调研"]},
             {"workflow": "doc", "keywords": ["文档", "方案", "报告", "运维操作", "执行操作", "操作执行", "关闭工单", "关工单", "关掉", "关掉工单", "工单关掉", "工单关闭", "工单", "处理工单", "工单处理", "重启服务", "重启", "下线", "上线", "扩容", "缩容", "回滚", "清理"]}
@@ -531,6 +531,35 @@ mod tests {
         assert_eq!(nw(None, "解释一下为什么会有这个问题"), "answer");
         assert_eq!(nw(None, "帮我写一份复盘报告"), "doc");
         assert_eq!(nw(None, "帮我看看这个页面"), "standard");
+    }
+
+    #[test]
+    fn investigation_prompt_falls_back_to_diagnose_without_review_hijack() {
+        let cfg = default_auto_workflow_config();
+        // A signed file URL in the prompt contains "X-Amz-Credential"; the ASCII `cr` keyword
+        // is word-bounded, so it must NOT hijack this into the review lane.
+        let prompt = "![截图](https://files.example.com/bucket/report.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261229T072717Z&X-Amz-SignedHeaders=host&X-Amz-Expires=300&X-Amz-Credential=EXAMPLEKEY%2F20261229%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Signature=abcdef) 同步的数据量这两天跌没了，查一下什么情况";
+        let detail = match_auto_workflow_detail(prompt, &cfg);
+        assert_eq!(detail["workflow"], "diagnose");
+        assert_eq!(detail["matchedRule"], 1);
+        assert_eq!(detail["matchedKeyword"], "什么情况");
+        assert_eq!(detail["fallbackUsed"], false);
+        assert_eq!(nw(None, prompt), "diagnose");
+        for p in [
+            "数据量突然跌没了，怎么回事",
+            "接口超时了，看看什么原因",
+            "麻烦帮我排查这个服务为什么变慢",
+            "排查问题：应用中心同步数据跌零",
+        ] {
+            assert_eq!(nw(None, p), "diagnose", "prompt={p}");
+        }
+        // Precision guards preserved: bare 排查 remains out of the keyword list, and clear
+        // dev/answer/doc phrasing does not get hijacked by the new investigation phrases.
+        let kws = cfg["rules"][1]["keywords"].as_array().unwrap();
+        assert!(!kws.iter().any(|k| k == "排查"), "bare 排查 must stay out of the keyword list");
+        assert_ne!(nw(None, "写一个排查脚本"), "diagnose");
+        assert_eq!(nw(None, "解释一下为什么会有这个问题"), "answer");
+        assert_eq!(nw(None, "帮我写一份复盘报告"), "doc");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 // Shared UI primitives for the SolidJS Puck workbench.
-import { createMemo, createSignal, createUniqueId, For, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
+import { createMemo, createSignal, createUniqueId, For, Match, onCleanup, onMount, Show, splitProps, Switch } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { marked } from 'marked';
 import { Icon } from './icons.jsx';
@@ -301,19 +301,26 @@ export function fileIcon(kind) {
     case 'sheet': return <Icon name="Table2" size={16} />;
     case 'image': return <Icon name="Image" size={16} />;
     case 'code': return <Icon name="CodeXml" size={16} />;
+    case 'json': case 'yaml': case 'toml': return <Icon name="FileCode2" size={16} />;
+    case 'drawio': return <Icon name="Workflow" size={16} />;
+    case 'pdf': case 'docx': return <Icon name="FileText" size={16} />;
+    case 'xlsx': case 'csv': case 'tsv': return <Icon name="Table2" size={16} />;
+    case 'pptx': return <Icon name="Presentation" size={16} />;
+    case 'html': return <Icon name="Globe" size={16} />;
     default: return <Icon name="File" size={16} />;
   }
 }
 
 export function kindLabel(kind) {
-  return ({ markdown: 'Markdown', text: '文本', slides: '演示文稿', sheet: '表格', document: '文档', image: '图片', code: '代码', file: '文件' })[kind] || '文件';
+  return ({ markdown: 'Markdown', text: '文本', slides: '演示文稿', sheet: '表格', document: '文档', image: '图片', code: '代码', json: 'JSON', yaml: 'YAML', toml: 'TOML', drawio: 'draw.io 图表', pdf: 'PDF', docx: 'Word 文档', xlsx: 'Excel 表格', csv: 'CSV 表格', tsv: 'TSV 表格', pptx: 'PPT 演示文稿', html: '网页', file: '文件' })[kind] || '文件';
 }
 
 // ---------------------------------------------------------------------------
 // Layout helpers
 // ---------------------------------------------------------------------------
 export function Panel(props) {
-  return <section class={`card ${props.class || ''}`}>{props.children}</section>;
+  const [local, rest] = splitProps(props, ['class', 'children']);
+  return <section class={`card ${local.class || ''}`} {...rest}>{local.children}</section>;
 }
 
 export function PageHead(props) {

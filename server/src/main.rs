@@ -27,7 +27,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{header, Method, StatusCode, Uri},
     response::{sse::{Event, KeepAlive, Sse}, IntoResponse, Response},
-    routing::{get, post, put},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use futures_util::stream::{self, Stream};
@@ -137,12 +137,53 @@ fn task_workflow_labels(t: &Value) -> (String, String) {
     (label, full)
 }
 
+/// Lightweight execution metadata for an in-flight run (no prompt / full tool dumps).
+fn run_light_meta(meta: &Value) -> Value {
+    json!({
+        "executor": meta.get("executor").cloned().unwrap_or(Value::Null),
+        "model": meta.get("model").cloned().unwrap_or(Value::Null),
+        "reasoning": meta.get("reasoning").cloned().unwrap_or(Value::Null),
+        "mcpServers": meta.get("mcpServers").cloned().unwrap_or(Value::Null),
+        "skills": meta.get("skills").cloned().unwrap_or(Value::Null),
+        "toolCalls": meta.get("toolCalls").cloned().unwrap_or(Value::Null),
+        "thoughtChars": meta.get("thoughtChars").cloned().unwrap_or(Value::Null),
+        "tokens": meta.get("tokens").cloned().unwrap_or(Value::Null),
+        "metaCaptured": meta.get("mcpServers").is_some() || meta.get("skills").is_some() || meta.get("reasoning").is_some(),
+    })
+}
+
+/// Current in-flight agent run for a task (role / CLI / model / thinking effort / MCP / skills),
+/// enough for the 「执行中」 page and task cards to show who is executing and open the trace.
+fn active_run_json(conn: &rusqlite::Connection, tid: &str) -> Value {
+    let Some(r) = q1(conn, "SELECT id, role, status, started_at, ended_at, input_kind, external_session_id, context_used, context_window, context_pct, stop_reason, error, executor, model, meta FROM runs WHERE task_id=? AND status='running' ORDER BY started_at DESC, rowid DESC LIMIT 1", &[&tid]) else { return Value::Null; };
+    let meta = r.get("meta").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()).unwrap_or(json!({}));
+    let light = run_light_meta(&meta);
+    let row_exec = get_value_str(&r, "executor");
+    let row_model = get_value_str(&r, "model");
+    let executor = if row_exec.is_empty() { light.get("executor").and_then(|v| v.as_str()).unwrap_or("").to_string() } else { row_exec.to_string() };
+    let model = if row_model.is_empty() { light.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string() } else { row_model.to_string() };
+    json!({
+        "id": get_value_str(&r, "id"), "task_id": tid,
+        "role": get_value_str(&r, "role"), "status": get_value_str(&r, "status"),
+        "executor": executor, "model": model,
+        "started_at": r.get("started_at").cloned().unwrap_or(Value::Null),
+        "ended_at": r.get("ended_at").cloned().unwrap_or(Value::Null),
+        "input_kind": get_value_str(&r, "input_kind"),
+        "external_session_id": r.get("external_session_id").cloned().unwrap_or(Value::Null),
+        "context_used": r.get("context_used").cloned().unwrap_or(Value::Null),
+        "context_window": r.get("context_window").cloned().unwrap_or(Value::Null),
+        "context_pct": r.get("context_pct").cloned().unwrap_or(Value::Null),
+        "stop_reason": get_value_str(&r, "stop_reason"), "error": get_value_str(&r, "error"),
+        "meta": light,
+    })
+}
+
 fn task_card(conn: &rusqlite::Connection, t: &Value) -> Value {
     let mut t = t.clone();
     let tid = task_id(&t);
     let deliverables = q1(conn, "SELECT COUNT(*) AS n FROM artifacts WHERE task_id=? AND category='deliverable'", &[&tid]).and_then(|r| r.get("n").and_then(|v| v.as_i64())).unwrap_or(0);
     let verifications = q1(conn, "SELECT COUNT(*) AS n FROM artifacts WHERE task_id=? AND category='verification'", &[&tid]).and_then(|r| r.get("n").and_then(|v| v.as_i64())).unwrap_or(0);
-    let active_run = q1(conn, "SELECT role, status, context_pct FROM runs WHERE task_id=? AND status='running' ORDER BY started_at DESC LIMIT 1", &[&tid]);
+    let active_run = active_run_json(conn, &tid);
     let label = routing::status_label(&get_value_str(&t, "status")).to_string();
     let wf_source = get_value_str(&t, "workflow_source").to_string();
     let wf_reason = get_value_str(&t, "workflow_reason").to_string();
@@ -193,7 +234,7 @@ fn task_card(conn: &rusqlite::Connection, t: &Value) -> Value {
         o.insert("scheduleId".into(), json!(schedule_id));
         o.insert("scheduleName".into(), json!(schedule_name));
         o.insert("deliverables".into(), json!(deliverables)); o.insert("verifications".into(), json!(verifications));
-        o.insert("activeRun".into(), active_run.unwrap_or(Value::Null));
+        o.insert("activeRun".into(), active_run);
     }
     t
 }
@@ -962,10 +1003,11 @@ async fn api_schedule_preview(State(state): State<Arc<AppState>>, Json(body): Js
 async fn api_artifacts(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>) -> Json<Value> {
     let gid = active_gid(&state, &qp);
     let conn = state.db.lock().unwrap();
+    let select = "SELECT a.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_name AS requester_name, t.group_id AS task_group_id, t.workflow AS task_workflow, t.schedule_id AS schedule_id, COALESCE(sc.name,'') AS schedule_name, t.created_at AS task_created_at FROM artifacts a JOIN tasks t ON t.id=a.task_id LEFT JOIN schedules sc ON sc.id=t.schedule_id";
     let rows = if gid == "all" {
-        q(&conn, "SELECT a.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_name AS requester_name, t.group_id AS task_group_id FROM artifacts a JOIN tasks t ON t.id=a.task_id WHERE COALESCE(t.schedule_id,'')='' ORDER BY a.created_at DESC", &[])
+        q(&conn, &format!("{} ORDER BY a.created_at DESC", select), &[])
     } else {
-        q(&conn, "SELECT a.*, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.requester_name AS requester_name, t.group_id AS task_group_id FROM artifacts a JOIN tasks t ON t.id=a.task_id WHERE COALESCE(t.group_id,'default')=? AND COALESCE(t.schedule_id,'')='' ORDER BY a.created_at DESC", &[&gid])
+        q(&conn, &format!("{} WHERE COALESCE(t.group_id,'default')=? ORDER BY a.created_at DESC", select), &[&gid])
     };
     let base = state.cfg.public_base_url.trim_end_matches('/').to_string();
     let items: Vec<Value> = rows.into_iter().map(|a| {
@@ -974,9 +1016,17 @@ async fn api_artifacts(State(state): State<Arc<AppState>>, Query(qp): Query<Hash
         let slug = q1(&conn, "SELECT slug FROM groups WHERE id=?", &[&tg]).map(|r| get_value_str(&r, "slug").to_string()).unwrap_or_default();
         let group_key = if slug.is_empty() { tg.clone() } else { slug };
         let gq = urlencoding::encode(&group_key).to_string();
+        let schedule_id = get_value_str(&a, "schedule_id");
+        let is_schedule = !schedule_id.is_empty();
+        let workflow = { let w = get_value_str(&a, "task_workflow"); if w.is_empty() { "standard".to_string() } else { w.to_string() } };
+        let task_status = get_value_str(&a, "task_status");
         // Task/artifact links always carry the owning group; never trust a stale stored preview_url.
         let preview = format!("{}/#/preview/{}?artifact={}&group={}", base, code, id, gq);
         json!({"id": id, "task_id": get_value_str(&a, "task_id"), "task_code": code, "task_title": get_value_str(&a, "task_title"), "task_status": get_value_str(&a, "task_status"),
+            "task_status_label": routing::status_label(&task_status), "task_created_at": a.get("task_created_at").cloned().unwrap_or(Value::Null),
+            "source": if is_schedule { "schedule" } else { "task" }, "is_schedule": is_schedule,
+            "schedule_id": schedule_id, "schedule_name": get_value_str(&a, "schedule_name"),
+            "workflow": workflow, "workflow_label": crate::pipeline::workflow_type_label(&workflow),
             "task_group_id": tg, "requester_name": get_value_str(&a, "requester_name"), "name": get_value_str(&a, "name"), "path": get_value_str(&a, "path"), "kind": get_value_str(&a, "kind"),
             "category": get_value_str(&a, "category"), "size": a.get("size").and_then(|v| v.as_i64()).unwrap_or(0), "role": get_value_str(&a, "role"),
             "created_at": a.get("created_at").cloned().unwrap_or(Value::Null), "preview_url": preview,
@@ -984,7 +1034,202 @@ async fn api_artifacts(State(state): State<Arc<AppState>>, Query(qp): Query<Hash
     }).collect();
     let mut by_cat: HashMap<String, i64> = HashMap::new(); for it in &items { if let Some(c) = it.get("category").and_then(|v| v.as_str()) { *by_cat.entry(c.to_string()).or_insert(0) += 1; } }
     let mut by_kind: HashMap<String, i64> = HashMap::new(); for it in &items { if let Some(k) = it.get("kind").and_then(|v| v.as_str()) { *by_kind.entry(if k.is_empty() { "other".into() } else { k.to_string() }).or_insert(0) += 1; } }
-    Json(json!({"items": items, "total": items.len(), "byCategory": by_cat, "byKind": by_kind, "groupId": gid}))
+    let mut by_source: HashMap<String, i64> = HashMap::new();
+    let mut by_workflow: HashMap<String, i64> = HashMap::new();
+    let mut by_status: HashMap<String, i64> = HashMap::new();
+    for it in &items {
+        if let Some(v) = it.get("source").and_then(|v| v.as_str()) { *by_source.entry(v.to_string()).or_insert(0) += 1; }
+        if let Some(v) = it.get("workflow").and_then(|v| v.as_str()) { *by_workflow.entry(v.to_string()).or_insert(0) += 1; }
+        if let Some(v) = it.get("task_status").and_then(|v| v.as_str()) { *by_status.entry(if v.is_empty() { "unknown".into() } else { v.to_string() }).or_insert(0) += 1; }
+    }
+    Json(json!({"items": items, "total": items.len(), "byCategory": by_cat, "byKind": by_kind,
+        "bySource": by_source, "byWorkflow": by_workflow, "byStatus": by_status, "groupId": gid}))
+}
+
+fn artifact_filter_str(body: &Value, key: &str) -> String {
+    body.get(key).and_then(|v| v.as_str()).unwrap_or("").trim().to_string()
+}
+
+fn artifact_filter_i64(body: &Value, key: &str) -> Option<i64> {
+    body.get(key).and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| s.trim().parse::<i64>().ok())))
+}
+
+/// Select artifacts matching the cleanup dialog's filters. The same predicate drives the
+/// preview count and the actual deletion; the group scope always comes from the caller.
+fn artifact_cleanup_rows(conn: &rusqlite::Connection, gid: &str, f: &Value) -> Vec<Value> {
+    let mut conds: Vec<&str> = Vec::new();
+    let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+    if gid != "all" {
+        conds.push("COALESCE(t.group_id,'default')=?");
+        params.push(Box::new(gid.to_string()));
+    }
+    match artifact_filter_str(f, "source").as_str() {
+        "schedule" => conds.push("COALESCE(t.schedule_id,'')<>''"),
+        "task" => conds.push("COALESCE(t.schedule_id,'')=''"),
+        _ => {}
+    }
+    let category = artifact_filter_str(f, "category");
+    if !category.is_empty() && category != "all" {
+        conds.push("a.category=?");
+        params.push(Box::new(category));
+    }
+    let kind = artifact_filter_str(f, "kind");
+    if !kind.is_empty() && kind != "all" {
+        conds.push("CASE WHEN COALESCE(a.kind,'')='' THEN 'other' ELSE a.kind END=?");
+        params.push(Box::new(kind));
+    }
+    let workflow = artifact_filter_str(f, "workflow");
+    if !workflow.is_empty() && workflow != "all" {
+        conds.push("COALESCE(NULLIF(t.workflow,''),'standard')=?");
+        params.push(Box::new(workflow));
+    }
+    let status = { let s = artifact_filter_str(f, "taskStatus"); if s.is_empty() { artifact_filter_str(f, "status") } else { s } };
+    if !status.is_empty() && status != "all" {
+        conds.push("t.status=?");
+        params.push(Box::new(status));
+    }
+    if let Some(after) = artifact_filter_i64(f, "createdAfter") {
+        conds.push("a.created_at>=?");
+        params.push(Box::new(after));
+    }
+    if let Some(before) = artifact_filter_i64(f, "createdBefore") {
+        conds.push("a.created_at<?");
+        params.push(Box::new(before));
+    }
+    if f.get("excludeActive").and_then(|v| v.as_bool()).unwrap_or(false) {
+        conds.push("t.status NOT IN ('queued','building','reviewing','testing')");
+    }
+    let qtext = artifact_filter_str(f, "q");
+    if !qtext.is_empty() {
+        let like = format!("%{}%", qtext);
+        conds.push("(a.name LIKE ? OR a.path LIKE ? OR t.code LIKE ? OR t.title LIKE ? OR COALESCE(t.requester_name,'') LIKE ? OR COALESCE(sc.name,'') LIKE ?)");
+        for _ in 0..6 { params.push(Box::new(like.clone())); }
+    }
+    let where_sql = if conds.is_empty() { "1=1".to_string() } else { conds.join(" AND ") };
+    let sql = format!("SELECT a.id, a.name, a.path, a.size, a.category, a.kind, a.created_at, t.code AS task_code, t.title AS task_title, t.status AS task_status, t.workspace AS workspace, t.group_id AS task_group_id, COALESCE(t.schedule_id,'') AS schedule_id, COALESCE(sc.name,'') AS schedule_name FROM artifacts a JOIN tasks t ON t.id=a.task_id LEFT JOIN schedules sc ON sc.id=t.schedule_id WHERE {} ORDER BY a.created_at DESC", where_sql);
+    let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+    q(conn, &sql, &refs)
+}
+
+/// Remove one artifact file from the task workspace. Paths are constrained to regular files
+/// inside the workspace (no `..`, absolute paths, or symlinks). A missing workspace/file is
+/// treated as already cleaned so stale artifact rows can still be removed.
+fn remove_artifact_file(workspace: &str, rel: &str) -> Result<i64, String> {
+    let rel = rel.trim();
+    if rel.is_empty() { return Err("产物路径为空".into()); }
+    let p = std::path::Path::new(rel);
+    if p.is_absolute() || p.components().any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_))) {
+        return Err("非法产物路径".into());
+    }
+    if workspace.trim().is_empty() { return Ok(0); }
+    let ws = std::path::PathBuf::from(workspace);
+    if !ws.exists() { return Ok(0); }
+    let root = ws.canonicalize().map_err(|e| format!("工作区不可读：{}", e))?;
+    let abs = ws.join(p);
+    match std::fs::symlink_metadata(&abs) {
+        Ok(m) => {
+            if !m.file_type().is_file() { return Err("产物不是普通文件".into()); }
+            let canon = abs.canonicalize().map_err(|e| format!("解析产物路径失败：{}", e))?;
+            if !canon.starts_with(&root) { return Err("非法产物路径".into()); }
+            let size = m.len() as i64;
+            std::fs::remove_file(&canon).map_err(|e| format!("删除文件失败：{}", e))?;
+            Ok(size)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+        Err(e) => Err(format!("读取产物失败：{}", e)),
+    }
+}
+
+fn delete_artifact_rows(state: &AppState, rows: Vec<Value>) -> (Vec<String>, Vec<Value>, i64) {
+    let mut deleted = Vec::new();
+    let mut failed: Vec<Value> = Vec::new();
+    let mut freed = 0i64;
+    let mut ok_ids: Vec<String> = Vec::new();
+    for row in &rows {
+        let id = get_value_str(row, "id").to_string();
+        let ws = get_value_str(row, "workspace");
+        let rel = get_value_str(row, "path");
+        match remove_artifact_file(&ws, &rel) {
+            Ok(bytes) => { freed += bytes; ok_ids.push(id); }
+            Err(e) => failed.push(json!({"id": id, "name": get_value_str(row, "name"), "error": e})),
+        }
+    }
+    if !ok_ids.is_empty() {
+        let conn = state.db.lock().unwrap();
+        for id in &ok_ids {
+            match conn.execute("DELETE FROM artifacts WHERE id=?", rusqlite::params![id]) {
+                Ok(_) => deleted.push(id.clone()),
+                Err(e) => failed.push(json!({"id": id, "error": format!("删除记录失败：{}", e)})),
+            }
+        }
+    }
+    (deleted, failed, freed)
+}
+
+async fn api_artifacts_cleanup(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>, Json(body): Json<Value>) -> ApiResult {
+    let gid = active_gid(&state, &qp);
+    let dry_run = body.get("dryRun").and_then(|v| v.as_bool()).unwrap_or(false);
+    let rows = { let conn = state.db.lock().unwrap(); artifact_cleanup_rows(&conn, &gid, &body) };
+    if dry_run {
+        let ids: Vec<String> = rows.iter().map(|r| get_value_str(r, "id").to_string()).collect();
+        let total_bytes: i64 = rows.iter().map(|r| r.get("size").and_then(|v| v.as_i64()).unwrap_or(0)).sum();
+        return Ok(Json(json!({"ok": true, "dryRun": true, "matched": rows.len(), "ids": ids, "totalBytes": total_bytes})));
+    }
+    let (deleted, failed, freed) = delete_artifact_rows(&state, rows.clone());
+    Ok(Json(json!({"ok": failed.is_empty(), "matched": rows.len(), "deleted": deleted.len(), "failed": failed, "freedBytes": freed})))
+}
+
+async fn api_artifact_delete(State(state): State<Arc<AppState>>, Path(id): Path<String>, Query(qp): Query<HashMap<String, String>>) -> ApiResult {
+    let gid = active_gid(&state, &qp);
+    let rows = {
+        let conn = state.db.lock().unwrap();
+        let Some(row) = q1(&conn, "SELECT a.id, a.name, a.path, a.size, t.workspace AS workspace, COALESCE(t.group_id,'default') AS group_id FROM artifacts a JOIN tasks t ON t.id=a.task_id WHERE a.id=?", &[&id]) else {
+            return Err(ApiError::not_found("产物不存在"));
+        };
+        if gid != "all" && get_value_str(&row, "group_id") != gid { return Err(ApiError::not_found("产物不存在")); }
+        vec![row]
+    };
+    let (deleted, failed, freed) = delete_artifact_rows(&state, rows);
+    if deleted.is_empty() {
+        let msg = failed.first().and_then(|f| f.get("error")).and_then(|v| v.as_str()).unwrap_or("删除产物失败").to_string();
+        return Err(ApiError::bad(msg));
+    }
+    Ok(Json(json!({"ok": true, "id": id, "deleted": deleted.len(), "freedBytes": freed})))
+}
+
+/// Periodic retention for scheduled-task outputs: each workspace can set
+/// `schedule_artifact_retention_days` (0 = keep forever, default 30). Only scheduled task
+/// artifacts are swept; normal task artifacts stay until the user deletes them explicitly.
+fn sweep_schedule_artifacts(state: &AppState, now: i64) -> usize {
+    let groups = { let conn = state.db.lock().unwrap(); q(&conn, "SELECT id, schedule_artifact_retention_days FROM groups", &[]) };
+    let mut deleted = 0usize;
+    for g in groups {
+        let gid = get_value_str(&g, "id").to_string();
+        let days = g.get("schedule_artifact_retention_days").and_then(|v| v.as_i64()).unwrap_or(30);
+        if days <= 0 { continue; }
+        let cutoff = now - days * 86_400_000;
+        let rows = {
+            let conn = state.db.lock().unwrap();
+            artifact_cleanup_rows(&conn, &gid, &json!({"source": "schedule", "createdBefore": cutoff, "excludeActive": true}))
+        };
+        if rows.is_empty() { continue; }
+        let (ok, failed, _) = delete_artifact_rows(state, rows);
+        deleted += ok.len();
+        if !failed.is_empty() { eprintln!("[artifact-retention] {} scheduled artifact(s) failed in group {}", failed.len(), gid); }
+    }
+    deleted
+}
+
+fn start_artifact_retention_sweeper(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        let interval_ms = std::env::var("PUCK_ARTIFACT_RETENTION_INTERVAL_MS").ok().and_then(|v| v.trim().parse::<u64>().ok()).filter(|v| *v > 0).unwrap_or(60 * 60 * 1000);
+        tokio::time::sleep(Duration::from_secs(15)).await;
+        loop {
+            let n = sweep_schedule_artifacts(&state, now_ms());
+            if n > 0 { eprintln!("[artifact-retention] deleted {} scheduled-task artifact(s)", n); }
+            tokio::time::sleep(Duration::from_millis(interval_ms)).await;
+        }
+    });
 }
 
 async fn api_workflows(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>) -> Json<Value> {
@@ -1303,6 +1548,20 @@ async fn api_tasks(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<
     Json(json!({"tasks": tasks, "archivedOnly": archived_only, "counts": {"total": rows.len(), "active": count(|s| ["building","reviewing","testing","queued"].contains(&s)), "awaiting_signoff": count(|s| s == "awaiting_signoff"), "done": count(|s| s == "done"), "failed": count(|s| s == "failed"), "archived": archived_count}}))
 }
 
+async fn api_running(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>) -> Json<Value> {
+    let gid = active_gid(&state, &qp);
+    let conn = state.db.lock().unwrap();
+    let order = "ORDER BY CASE status WHEN 'building' THEN 1 WHEN 'reviewing' THEN 2 WHEN 'testing' THEN 3 WHEN 'queued' THEN 4 ELSE 9 END, updated_at DESC";
+    let rows = if gid == "all" {
+        q(&conn, &format!("SELECT * FROM tasks WHERE COALESCE(schedule_id,'')='' AND status IN ('queued','building','reviewing','testing') {}", order), &[])
+    } else {
+        q(&conn, &format!("SELECT * FROM tasks WHERE COALESCE(schedule_id,'')='' AND group_id=? AND status IN ('queued','building','reviewing','testing') {}", order), &[&gid])
+    };
+    let tasks: Vec<Value> = rows.iter().map(|t| task_card(&conn, t)).collect();
+    let schedule_runs = schedules::running_schedule_runs(&conn, &gid);
+    Json(json!({"tasks": tasks, "total": tasks.len(), "scheduleRuns": schedule_runs, "scheduleTotal": schedule_runs.len(), "now": now_ms()}))
+}
+
 async fn api_task_detail(State(state): State<Arc<AppState>>, Path(id): Path<String>, Query(qp): Query<HashMap<String, String>>) -> ApiResult {
     let gid = active_gid(&state, &qp);
     let conn = state.db.lock().unwrap();
@@ -1475,12 +1734,31 @@ async fn api_artifact(State(state): State<Arc<AppState>>, Path((id, aid)): Path<
     }
     let kind = get_value_str(&art, "kind").to_string();
     let ext = std::path::Path::new(&name).extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    // Raw inline fetch for browser-side viewers (PDF.js, docx/xlsx/pptx parsers).
+    // Unlike `download=1` this keeps Content-Disposition inline and labels the MIME type.
+    if qp.get("raw").map(|x| x == "1").unwrap_or(false) {
+        let bytes = std::fs::read(&canon).unwrap_or_default();
+        let ct = match ext.as_str() {
+            "pdf" => "application/pdf",
+            "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "xls" => "application/vnd.ms-excel",
+            "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "html" | "htm" => "text/html; charset=utf-8",
+            "csv" => "text/csv; charset=utf-8",
+            "tsv" => "text/tab-separated-values; charset=utf-8",
+            "json" | "jsonc" => "application/json; charset=utf-8",
+            "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "svg" => "image/svg+xml",
+            _ => "application/octet-stream",
+        };
+        return Response::builder().status(200).header(header::CONTENT_TYPE, ct).header(header::CONTENT_DISPOSITION, "inline").body(Body::from(bytes)).unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    }
     if kind == "image" {
         let bytes = std::fs::read(&canon).unwrap_or_default();
         let ct = match ext.as_str() { "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "svg" => "image/svg+xml", _ => "application/octet-stream" };
         return Response::builder().status(200).header(header::CONTENT_TYPE, ct).body(Body::from(bytes)).unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
     }
-    if ["md","txt","json","csv","html","htm","xml","yaml","yml","js","mjs","cjs","ts","tsx","jsx","py","sh","css","log","sql","go","rs"].contains(&ext.as_str()) || kind == "code" || kind == "markdown" || kind == "text" {
+    if ["md","txt","json","jsonc","csv","tsv","html","htm","xml","yaml","yml","toml","drawio","dio","js","mjs","cjs","ts","tsx","jsx","py","sh","css","log","sql","go","rs"].contains(&ext.as_str()) || kind == "code" || kind == "markdown" || kind == "text" || kind == "json" || kind == "yaml" || kind == "toml" || kind == "drawio" || kind == "csv" || kind == "tsv" {
         let max = 400_000usize;
         let st_size = std::fs::metadata(&canon).map(|m| m.len() as i64).unwrap_or(0);
         let raw = std::fs::read(&canon).unwrap_or_default();
@@ -1816,10 +2094,16 @@ async fn api_trace(State(state): State<Arc<AppState>>, Path(id): Path<String>, Q
     let gid = active_gid(&state, &qp);
     let conn = state.db.lock().unwrap();
     let Some(mut run) = q1(&conn, "SELECT * FROM runs WHERE id=?", &[&id]) else { return Err(ApiError::not_found("运行记录不存在")); };
-    let visible = get_task(&conn, get_value_str(&run, "task_id")).map(|t| task_group_id(&t) == gid).unwrap_or(false);
-    if !visible { return Err(ApiError::not_found("运行记录不存在")); }
+    let Some(task) = get_task(&conn, get_value_str(&run, "task_id")) else { return Err(ApiError::not_found("运行记录不存在")); };
+    if task_group_id(&task) != gid { return Err(ApiError::not_found("运行记录不存在")); }
     let meta = run.get("meta").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()).unwrap_or(Value::Null);
     run["meta"] = meta;
+    if let Some(o) = run.as_object_mut() {
+        o.insert("task_code".into(), json!(get_value_str(&task, "code")));
+        o.insert("task_title".into(), json!(get_value_str(&task, "title")));
+        o.insert("requester_name".into(), json!(get_value_str(&task, "requester_name")));
+        o.insert("schedule_id".into(), task.get("schedule_id").cloned().unwrap_or(Value::Null));
+    }
     let events = q(&conn, "SELECT * FROM run_events WHERE run_id=? ORDER BY seq, id", &[&id]);
     Ok(Json(json!({"run": run, "events": events})))
 }
@@ -1960,12 +2244,42 @@ async fn static_handler(State(state): State<Arc<AppState>>, method: Method, uri:
     let candidate = dist.join(rel);
     if !rel.is_empty() && !rel.contains("..") && candidate.is_file() {
         let bytes = std::fs::read(&candidate).unwrap_or_default();
-        return Response::builder().status(200).header(header::CONTENT_TYPE, content_type(rel)).header(header::CACHE_CONTROL, if rel.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "no-cache" }).body(Body::from(bytes)).unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        return Response::builder().status(200).header(header::CONTENT_TYPE, content_type(rel)).header(header::CACHE_CONTROL, static_asset_cache_control(rel)).body(Body::from(bytes)).unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
     }
     let index = dist.join("index.html");
     match std::fs::read(&index) {
         Ok(bytes) => Response::builder().status(200).header(header::CONTENT_TYPE, "text/html; charset=utf-8").header(header::CACHE_CONTROL, "no-cache").body(Body::from(bytes)).unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
         Err(_) => (StatusCode::NOT_FOUND, "index.html not found").into_response(),
+    }
+}
+
+/// Content-hashed Vite assets can be cached forever. Lazy viewer chunks use a
+/// stable filename (so already-open tabs survive a deploy) and must revalidate;
+/// non-hashed public assets are revalidated too.
+fn static_asset_cache_control(rel: &str) -> &'static str {
+    if !rel.starts_with("assets/") { return "no-cache"; }
+    let file = rel.rsplit('/').next().unwrap_or(rel);
+    let stem = file.rsplit_once('.').map(|(s, _)| s).unwrap_or(file);
+    let bytes = stem.as_bytes();
+    let hashed = bytes.len() >= 9
+        && bytes[bytes.len() - 9] == b'-'
+        && bytes[bytes.len() - 8..].iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-');
+    if hashed { "public, max-age=31536000, immutable" } else { "no-cache" }
+}
+
+#[cfg(test)]
+mod static_cache_tests {
+    use super::static_asset_cache_control;
+
+    #[test]
+    fn hashed_assets_are_immutable_while_stable_lazy_chunks_revalidate() {
+        assert_eq!(static_asset_cache_control("assets/index-DOyr8JiE.js"), "public, max-age=31536000, immutable");
+        assert_eq!(static_asset_cache_control("assets/pdf.worker.min-GB3t0DcA.mjs"), "public, max-age=31536000, immutable");
+        assert_eq!(static_asset_cache_control("assets/pdf.js"), "no-cache");
+        assert_eq!(static_asset_cache_control("assets/pptx-preview.es.js"), "no-cache");
+        assert_eq!(static_asset_cache_control("assets/pdf.worker.min.js"), "no-cache");
+        assert_eq!(static_asset_cache_control("index.html"), "no-cache");
+        assert_eq!(static_asset_cache_control("brand/logo.png"), "no-cache");
     }
 }
 
@@ -1985,6 +2299,7 @@ async fn main() {
     verify::on_startup(&state).await;
     pipeline::init_auto_archiver(&state);
     storage::init_workspace_gc(&state);
+    start_artifact_retention_sweeper(state.clone());
     let gids: Vec<String> = { let conn = state.db.lock().unwrap(); let gs: Vec<String> = q(&conn, "SELECT id FROM groups", &[]).iter().map(|g| get_value_str(g, "id").to_string()).collect(); for g in &gs { ensure_main_session(&conn, &cfg, g); } gs };
     for g in &gids { let _ = routing::refresh_main_context(&state, g); }
     // Global statutory-holiday calendar: fetch official notices after startup, then every 24h.
@@ -2004,6 +2319,7 @@ async fn main() {
         .route("/api/storage/usage", get(api_storage_usage))
         .route("/api/todos", get(api_todos))
         .route("/api/tasks", get(api_tasks).post(api_create_task))
+        .route("/api/running", get(api_running))
         .route("/api/tasks/{id}", get(api_task_detail))
         .route("/api/tasks/{id}/actions", post(api_task_action))
         .route("/api/tasks/{id}/archive", post(api_task_archive))
@@ -2048,6 +2364,8 @@ async fn main() {
         .route("/api/settings", get(api_settings).put(api_settings_put))
         .route("/api/main/rotate", post(api_main_rotate))
         .route("/api/artifacts", get(api_artifacts))
+        .route("/api/artifacts/cleanup", post(api_artifacts_cleanup))
+        .route("/api/artifacts/{id}", delete(api_artifact_delete))
         .route("/api/workflows", get(api_workflows))
         .route("/api/workflows/auto/preview", post(api_workflow_auto_preview))
         .route("/api/workflows/{id}", put(api_workflow_update))

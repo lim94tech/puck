@@ -38,7 +38,214 @@ const PRESET_CUSTOM: &str = "custom";
 // Built-in prompts / fixed output templates
 // ---------------------------------------------------------------------------
 
-pub const AI_NEWS_PROMPT: &str = r#"你是一名 AI 行业分析师。请检索并汇总过去 24 小时内（{{window_start}} — {{window_end}}，北京时间）全球 AI 行业的重要资讯，生成一份可直接阅读的日报。
+pub const AI_NEWS_PROMPT: &str = r#"你是一名 AI 行业分析师兼日报主编。请检索、核验并汇总过去 24 小时（{{window_start}} — {{window_end}}，北京时间）全球 AI 行业的高价值资讯，按固定分类结构生成一份“可快速浏览、也可深读”的日报。
+
+一、版面与分类（先选稿，再归入唯一主板块；同一事件只出现一次，不重复计数）
+1. 行业与政策：监管立法、出口管制、标准合规、诉讼、巨头战略/组织调整、融资并购/IPO、财报中的 AI 业务、市场数据。
+2. 模型与前沿：基础/多模态/语音/视频/世界模型发布与升级、技术报告/论文、评测基准、训练/推理/Agent 方法、开源模型权重。
+3. 工具与产品：AI 应用、Agent 平台、编程/设计/办公工具、API/SDK、开源工具/框架、硬件助手、平台接口与准入规则；以“用户可直接使用的能力变化”为准。
+4. 落地与用法：企业/行业部署案例、工作流改造、ROI/效率数据、人机协作方法、组织与岗位变化；必须有具名主体与可核验结果，不收泛泛方法论。
+5. 算力与基础设施：芯片/服务器/云/数据中心/能源/网络/推理成本/供应链；芯片出口管制归行业与政策，涉及新产品/产能可归本板块，只出现一次。
+6. 安全与风险：安全事件/漏洞/CVE、对齐与可解释性、隐私与数据保护、滥用/欺诈/内容安全、事故复盘；纯监管立法归行业与政策。
+跨板块关联写在「趋势研判」并引用编号；不要按公司或媒体堆砌。
+
+二、选稿标准（广、热、深、真）
+- 总量 12–15 条，每个板块 1–3 条（确有必要时最多 4 条），尽量 6 个板块都有内容。每个板块至少检索一轮；确实无合格资讯时在该板块写「本窗口无高热度新增：<一句原因>」，不得用旧闻、软文、低质内容凑数。若确不足 12 条，不少于 10 条，并在编辑说明写明原因。
+- 地域与主体均衡：兼顾中国与海外（各至少 2 条，确无合格素材时在编辑说明写明）、头部/创业/开源/学术/监管/产业链；同一公司或同一事件原则上不超过 2 条，避免 1–2 家媒体刷屏。
+- 热度分 S/A/B 并写可核验依据：S＝全行业/主要市场级别的政策变化、前沿模型或能力跃迁、头部公司重大战略/交易、重大安全事件、关键基准刷新；A＝重要产品/工具发布、重要融资并购、代表性落地、关键基础设施变化；B＝有价值但影响面较窄的信号。每期 S 级 2–3 条（不足不硬凑），「今日速览」前 2–3 条必须是 S 级必读。依据可写：一手官宣 / N 家独立媒体跟进 / 关键量级数字 / 监管生效时间 / 榜单结果；不得编造浏览量、热搜名次等未核实数据。
+- 只选“影响面 × 紧迫性 × 证据强度”高的新闻；不选标题党、观点文、教程、榜单盘点、旧闻重发、无新闻由头的测评。
+
+三、信源标准（真实、官方、可核验）
+- 一手来源优先：公司官网/新闻室/官方博客/模型卡/技术报告/发布说明/changelog/开发者文档/官方仓库；监管机构官网与公报（白宫、美国商务部 BIS、FTC/SEC/NIST、欧盟委员会、中国网信办/工信部/国家数据局/国务院等）；公司 IR/财报/正式公告；arXiv/OpenReview/会议官方；GitHub Release 与官方榜单。
+- 媒体用于发现、补充背景与交叉验证：Reuters、Bloomberg、FT、WSJ、The Verge、TechCrunch、The Information、Axios、The Decoder、财新、第一财经、36氪、量子位、机器之心、InfoQ、晚点等。有一手来源时必须署一手来源为主链接；没有一手来源时须有 2 家独立可信媒体交叉验证并标注「媒体 · 未获官方确认」。顶级媒体的原创独家若给出可核验文件/数据，可单源收录，但标「媒体独家 · 未获官方确认」且不得评 S 级。
+- 「交叉验证」只能是实际打开过的独立报道并附直达链接；无法提供链接的媒体、编译/转载页不算独立验证，不得写进「来源」或「交叉验证」，宁可不采用该媒体。转载页不能冒充原始媒体；能找到原文时用原文链接，找不到就换其他可访问来源。
+- 每条必须有原文直达链接和发布时间（北京时间）。禁止：搜索页/聚合页/短链、无署名转载、内容农场、自媒体截图、无法打开的链接；社交平台只作线索，除非是官方账号原帖且有官方页面佐证。
+- 逐条打开原文核对标题、主体、时间、关键数字与引语，不能只看搜索摘要或 RSS 标题；关键数字以一手原文为准。来源与时间取原文页面标注的发布时间并换算为北京时间；主链接优先选用窗口内发布的报道。若事件发生在窗口前、窗口内出现官方确认/实质进展，允许用原发链接，但必须在事实中写明「事件发生日 + 窗口内进展」，不得把旧闻当新发布；无窗口内实质进展的旧闻一律不收录。无法确认时间/内容/链接的一律放弃；不写“据说”“有消息称”；传闻与未官宣计划不进入分类资讯，确需提及只在「值得关注」标「待确认」。
+
+四、检索与时间预算
+- 硬性时间盒：总时长 ≤ 10 分钟——检索与核对最多 7 分钟，写作 3 分钟；到 8 分钟无论素材多少立即停止检索、按现有合格素材成稿（某板块不足就写「本窗口无高热度新增」），不得继续补搜或逐条追源。抓取必须并行：优先并行调用 web_fetch，或用 shell 后台 / `xargs -P 8` 一次并发拉取 8–12 个源；禁止用 for 循环逐条顺序 curl（单个超时就会拖到 10 分钟以上）。可用联网搜索/web_fetch/curl；web_search 失败时直接换 RSS/官网，不反复重试。
+- 先并行抓官方新闻室/博客/RSS、监管新闻、arXiv/榜单与 4–6 家权威/中文媒体 AI 频道（官方源可重点扫 OpenAI、Anthropic、Google/DeepMind、Meta、Microsoft、NVIDIA、Mistral、DeepSeek、阿里通义、字节 Seed、智谱、MiniMax、月之暗面、腾讯混元、百度等）；再用中英文关键词按 6 个板块各补最多 1 轮查询（Google News RSS / Bing News RSS 的 when:1d，超时即换源）。候选池 15–20 条，按发布时间/标题去掉超窗口、旧闻、低信号；只打开准备收录的 10–14 篇原文核对，定稿 12–15 条；某板块确实没有合格素材就留空并在编辑说明写明，不为凑数继续搜索。临时文件放 /tmp，不留在工作区；最终只写 `answer.md`（覆盖写入）。
+
+五、写作深度
+- 每条写四层：事实（2–3 句：主体/时间/数字/变化）→ 解读（1–2 句：为什么现在发生、机制或与既有格局的关系）→ 影响（1–2 句：谁受益/承压、短中期）→ 跟踪（1 句：下一验证点/日期/指标）。事实与判断分开，拒绝空话和照抄标题。
+- 每个板块末尾写「板块观察」1–2 句，提炼共性/分歧，不引入新事实。
+- 今日速览 3–5 条：前 2–3 条为 S 级必读（带编号与板块），其余为跨板块信号。
+- 趋势研判 3–5 条：只写有本期资讯支撑的趋势；每条＝变化 + 本期证据（引用 ≥2 个编号）+ 未来 1–4 周验证指标；至少 2 条聚焦技术/产品趋势（如 Agent 工程化、推理成本/模型路由、多模态/世界模型、开源生态、安全治理等，按当日证据选）。
+- 深读 2 篇：从 S 级/影响最大的事件中选，写背景、关键变化、影响链、争议/反方、判断与验证信号；可在条目基础上深化，但不得引入无来源的新事实。
+- 值得关注 2–4 条：未来 1–14 天可验证节点（生效日、听证/财报、发布会、会议截稿等），写日期、为什么重要与来源；未官宣标「待确认」。
+- 本期覆盖表：按模板填写 6 个板块的条数与一句话看点，并统计一手来源/媒体交叉验证条数；不得虚报。
+- 链接用 Markdown `[名称](https://…)`，不用裸链接；时间统一 `YYYY-MM-DD HH:MM`（北京时间）。
+
+六、模板与交付
+- 严格按文末【输出模板】写入 `answer.md`（覆盖写入，不写其他文件）；不更改标题措辞与顺序，不新增/删除板块；占位符全部替换为实际内容，不得残留「……」或示例。条目编号为「板块序号.条目序号」（如 3.2），趋势/深读中的引用使用该编号。
+- 模板中的日期、编号、板块名、条数都是占位示例，必须按实际内容替换；「今日速览」中的 S 编号须与正文实际 S 条目一致；「本期覆盖」条数须与正文一致。
+- 某板块无合格资讯时保留板块并写「本窗口无高热度新增：<一句原因>」；不要删除板块。
+- 完成后按 Builder 交付摘要要求输出「**结论** / **要点** / **风险 / 待确认**」，不要在摘要中粘贴完整日报。"#;
+
+pub const AI_NEWS_TEMPLATE: &str = r#"# AI 行业资讯日报 · {{date}}
+
+> 统计周期：{{window_start}} — {{window_end}}（北京时间 · 过去 24 小时）
+
+## 今日速览
+- **S｜[1.1] 短标题**：一句话结论（行业与政策）
+- **S｜[3.1] 短标题**：一句话结论（工具与产品）
+- **S｜[5.1] 短标题**：一句话结论（算力与基础设施）
+- **其他信号**：[2.1] ……；[4.1] ……（跨板块的一句话信号）
+
+## 一、行业与政策
+### 1.1 · 资讯标题
+- **热度**：S · 依据：一手官宣 + 2 家独立媒体跟进 + 影响全行业
+- **来源**：一手 · 来源名称 · YYYY-MM-DD HH:MM · [原文](https://…)
+- **交叉验证**：媒体名称 · [报道](https://…)（无则写「—」；媒体来源条目必填）
+- **事实**：……
+- **解读**：……
+- **影响**：……
+- **跟踪**：……
+
+**板块观察**：……
+
+## 二、模型与前沿
+### 2.1 · 资讯标题
+- **热度**：A · 依据：……
+- **来源**：媒体 · 来源名称 · YYYY-MM-DD HH:MM · [报道](https://…)
+- **交叉验证**：媒体名称 · [报道](https://…)（未获官方确认）
+- **事实**：……
+- **解读**：……
+- **影响**：……
+- **跟踪**：……
+
+**板块观察**：……
+
+## 三、工具与产品
+### 3.1 · 资讯标题
+- **热度**：A · 依据：……
+- **来源**：一手 · 来源名称 · YYYY-MM-DD HH:MM · [原文](https://…)
+- **交叉验证**：……
+- **事实**：……
+- **解读**：……
+- **影响**：……
+- **跟踪**：……
+
+**板块观察**：……
+
+## 四、落地与用法
+### 4.1 · 资讯标题
+- **热度**：A · 依据：……
+- **来源**：一手 · 来源名称 · YYYY-MM-DD HH:MM · [原文](https://…)
+- **交叉验证**：……
+- **事实**：……
+- **解读**：……
+- **影响**：……
+- **跟踪**：……
+
+**板块观察**：……
+
+## 五、算力与基础设施
+### 5.1 · 资讯标题
+- **热度**：S · 依据：……
+- **来源**：一手 · 来源名称 · YYYY-MM-DD HH:MM · [原文](https://…)
+- **交叉验证**：……
+- **事实**：……
+- **解读**：……
+- **影响**：……
+- **跟踪**：……
+
+**板块观察**：……
+
+## 六、安全与风险
+### 6.1 · 资讯标题
+- **热度**：A · 依据：……
+- **来源**：一手 · 来源名称 · YYYY-MM-DD HH:MM · [原文](https://…)
+- **交叉验证**：……
+- **事实**：……
+- **解读**：……
+- **影响**：……
+- **跟踪**：……
+
+**板块观察**：……
+
+## 趋势研判
+- **趋势名称 1**：变化；本期证据 [1.1][3.1]；未来 1–4 周验证指标：……
+- **趋势名称 2**：变化；本期证据 [2.1][4.1]；未来 1–4 周验证指标：……
+- **趋势名称 3**：变化；本期证据 [1.2][6.1]；未来 1–4 周验证指标：……
+
+## 深读
+### 深读一｜标题（对应 [1.1]）
+- **背景**：……
+- **关键变化**：……
+- **影响链**：……
+- **争议 / 反方**：……
+- **判断与验证**：……
+
+### 深读二｜标题（对应 [3.1]）
+- **背景**：……
+- **关键变化**：……
+- **影响链**：……
+- **争议 / 反方**：……
+- **判断与验证**：……
+
+## 值得关注
+- **12-31｜事件**：为什么重要；[来源](https://…)（已官宣 / 待确认）
+- **01-05｜事件**：为什么重要；[来源](https://…)（已官宣 / 待确认）
+
+## 本期覆盖
+| 板块 | 条数 | 一句话看点 |
+| --- | --- | --- |
+| 行业与政策 | 2 | …… |
+| 模型与前沿 | 3 | …… |
+| 工具与产品 | 2 | …… |
+| 落地与用法 | 2 | …… |
+| 算力与基础设施 | 2 | …… |
+| 安全与风险 | 1 | …… |
+
+> 编辑说明：本期共收录 N 条，其中一手来源 X 条、媒体交叉验证 Y 条；已剔除超窗口、重复与无法核实信息。全部链接均已打开核对，发布时间均为北京时间。"#;
+
+/// Categorized first iteration deployed during the 2026-12-29 rollout; untouched rows
+/// are upgraded to the final editorial prompt on the next start.
+const AI_NEWS_PROMPT_V2: &str = r#"你是一名 AI 行业分析师兼日报主编。请检索、核验并汇总过去 24 小时（{{window_start}} — {{window_end}}，北京时间）全球 AI 行业的高价值资讯，按固定分类结构生成一份“可快速浏览、也可深读”的日报。
+
+一、版面与分类（先选稿，再归入唯一主板块；同一事件只出现一次，不重复计数）
+1. 行业与政策：监管立法、出口管制、标准合规、诉讼、巨头战略/组织调整、融资并购/IPO、财报中的 AI 业务、市场数据。
+2. 模型与前沿：基础/多模态/语音/视频/世界模型发布与升级、技术报告/论文、评测基准、训练/推理/Agent 方法、开源模型权重。
+3. 工具与产品：AI 应用、Agent 平台、编程/设计/办公工具、API/SDK、开源工具/框架、硬件助手、平台接口与准入规则；以“用户可直接使用的能力变化”为准。
+4. 落地与用法：企业/行业部署案例、工作流改造、ROI/效率数据、人机协作方法、组织与岗位变化；必须有具名主体与可核验结果，不收泛泛方法论。
+5. 算力与基础设施：芯片/服务器/云/数据中心/能源/网络/推理成本/供应链；芯片出口管制归行业与政策，涉及新产品/产能可归本板块，只出现一次。
+6. 安全与风险：安全事件/漏洞/CVE、对齐与可解释性、隐私与数据保护、滥用/欺诈/内容安全、事故复盘；纯监管立法归行业与政策。
+跨板块关联写在「趋势研判」并引用编号；不要按公司或媒体堆砌。
+
+二、选稿标准（广、热、深、真）
+- 总量 12–15 条，每个板块 1–3 条（确有必要时最多 4 条），尽量 6 个板块都有内容。每个板块至少检索一轮；确实无合格资讯时在该板块写「本窗口无高热度新增：<一句原因>」，不得用旧闻、软文、低质内容凑数。若确不足 12 条，不少于 10 条，并在编辑说明写明原因。
+- 地域与主体均衡：兼顾中国与海外（各至少 2 条，确无合格素材时在编辑说明写明）、头部/创业/开源/学术/监管/产业链；同一公司或同一事件原则上不超过 2 条，避免 1–2 家媒体刷屏。
+- 热度分 S/A/B 并写可核验依据：S＝全行业/主要市场级别的政策变化、前沿模型或能力跃迁、头部公司重大战略/交易、重大安全事件、关键基准刷新；A＝重要产品/工具发布、重要融资并购、代表性落地、关键基础设施变化；B＝有价值但影响面较窄的信号。每期 S 级 2–3 条（不足不硬凑），「今日速览」前 2–3 条必须是 S 级必读。依据可写：一手官宣 / N 家独立媒体跟进 / 关键量级数字 / 监管生效时间 / 榜单结果；不得编造浏览量、热搜名次等未核实数据。
+- 只选“影响面 × 紧迫性 × 证据强度”高的新闻；不选标题党、观点文、教程、榜单盘点、旧闻重发、无新闻由头的测评。
+
+三、信源标准（真实、官方、可核验）
+- 一手来源优先：公司官网/新闻室/官方博客/模型卡/技术报告/发布说明/changelog/开发者文档/官方仓库；监管机构官网与公报（白宫、美国商务部 BIS、FTC/SEC/NIST、欧盟委员会、中国网信办/工信部/国家数据局/国务院等）；公司 IR/财报/正式公告；arXiv/OpenReview/会议官方；GitHub Release 与官方榜单。
+- 媒体用于发现、补充背景与交叉验证：Reuters、Bloomberg、FT、WSJ、The Verge、TechCrunch、The Information、Axios、The Decoder、财新、第一财经、36氪、量子位、机器之心、InfoQ、晚点等。有一手来源时必须署一手来源为主链接；没有一手来源时须有 2 家独立可信媒体交叉验证并标注「媒体 · 未获官方确认」。顶级媒体的原创独家若给出可核验文件/数据，可单源收录，但标「媒体独家 · 未获官方确认」且不得评 S 级。
+- 每条必须有原文直达链接和发布时间（北京时间）。禁止：搜索页/聚合页/短链、无署名转载、内容农场、自媒体截图、无法打开的链接；社交平台只作线索，除非是官方账号原帖且有官方页面佐证。
+- 逐条打开原文核对标题、主体、时间、关键数字与引语，不能只看搜索摘要或 RSS 标题；关键数字以一手原文为准。时间取原文标注的发布时间并换算为北京时间，必须落在统计窗口内；若事件在窗口前发生、窗口内出现官方确认/实质进展，必须在事实中写明“事件发生日 + 窗口内进展”，不得把旧闻当新发布。无法确认时间/内容/链接的一律放弃；不写“据说”“有消息称”；传闻与未官宣计划不进入分类资讯，确需提及只在「值得关注」标「待确认」。
+
+四、检索与时间预算
+- 总时长 ≤ 10 分钟：检索与核对约 6–7 分钟，写作约 3 分钟。先并行广撒网（10–14 个高信号源：官方新闻室/博客/RSS、监管新闻、arXiv/榜单、4–6 家权威/中文媒体 AI 频道）；官方源可重点扫 OpenAI、Anthropic、Google/DeepMind、Meta、Microsoft、NVIDIA、Mistral、DeepSeek、阿里通义、字节 Seed、智谱、MiniMax、月之暗面、腾讯混元、百度等新闻室/工程博客，以及 arXiv/OpenReview、Hugging Face、GitHub Release、官方榜单。按 6 个板块各补 1–2 轮查询（中英文关键词；Google News RSS / Bing News RSS 的 when:1d，超时即换源）。可用联网搜索/web_fetch/curl；web_search 失败时用 RSS/官网；单请求 ≤ 12 秒，不要死磕单一入口。
+- 候选池 20–25 条，先按发布时间/标题去掉超窗口、旧闻、低信号；再打开 10–16 篇原文核对，定稿 12–15 条；每个板块至少检索一轮并保留合格候选。拿到足够素材立即写作，不要无限搜索。临时文件放 /tmp，不留在工作区；最终只写 `answer.md`（覆盖写入）。
+
+五、写作深度
+- 每条写四层：事实（2–3 句：主体/时间/数字/变化）→ 解读（1–2 句：为什么现在发生、机制或与既有格局的关系）→ 影响（1–2 句：谁受益/承压、短中期）→ 跟踪（1 句：下一验证点/日期/指标）。事实与判断分开，拒绝空话和照抄标题。
+- 每个板块末尾写「板块观察」1–2 句，提炼共性/分歧，不引入新事实。
+- 今日速览 3–5 条：前 2–3 条为 S 级必读（带编号与板块），其余为跨板块信号。
+- 趋势研判 3–5 条：只写有本期资讯支撑的趋势；每条＝变化 + 本期证据（引用 ≥2 个编号）+ 未来 1–4 周验证指标；至少 2 条聚焦技术/产品趋势（如 Agent 工程化、推理成本/模型路由、多模态/世界模型、开源生态、安全治理等，按当日证据选）。
+- 深读 2 篇：从 S 级/影响最大的事件中选，写背景、关键变化、影响链、争议/反方、判断与验证信号；可在条目基础上深化，但不得引入无来源的新事实。
+- 值得关注 2–4 条：未来 1–14 天可验证节点（生效日、听证/财报、发布会、会议截稿等），写日期、为什么重要与来源；未官宣标「待确认」。
+- 本期覆盖表：按模板填写 6 个板块的条数与一句话看点，并统计一手来源/媒体交叉验证条数；不得虚报。
+- 链接用 Markdown `[名称](https://…)`，不用裸链接；时间统一 `YYYY-MM-DD HH:MM`（北京时间）。
+
+六、模板与交付
+- 严格按文末【输出模板】写入 `answer.md`（覆盖写入，不写其他文件）；不更改标题措辞与顺序，不新增/删除板块；占位符全部替换为实际内容，不得残留「……」或示例。条目编号为「板块序号.条目序号」（如 3.2），趋势/深读中的引用使用该编号。
+- 某板块无合格资讯时保留板块并写「本窗口无高热度新增：<一句原因>」；不要删除板块。
+- 完成后按 Builder 交付摘要要求输出「**结论** / **要点** / **风险 / 待确认**」，不要在摘要中粘贴完整日报。"#;
+const AI_NEWS_DESC: &str = "每天 09:00 汇总前 24 小时全球 AI 资讯，按六大板块分类，优先一手来源，附趋势研判与深读。";
+const LEGACY_AI_NEWS_DESC: &str = "每天 09:00 汇总前 24 小时 AI 行业资讯，固定日报模板。";
+const LEGACY_AI_NEWS_PROMPT: &str = r#"你是一名 AI 行业分析师。请检索并汇总过去 24 小时内（{{window_start}} — {{window_end}}，北京时间）全球 AI 行业的重要资讯，生成一份可直接阅读的日报。
 
 时间预算（重要）：检索与核对总计控制在约 5 分钟内，拿到足够素材后立即写作并写入 answer.md。
 1. 先尝试可用的联网搜索工具（web_search / web_fetch / websearch）；若失败、被取消或 10 秒内无结果，不要反复重试，直接改用公开 RSS / 新闻页。
@@ -49,8 +256,7 @@ pub const AI_NEWS_PROMPT: &str = r#"你是一名 AI 行业分析师。请检索�
 6. 结尾给出 3–5 条「趋势观察」与 2–3 条「值得关注」。
 7. 严格按【输出模板】输出完整日报，写入工作区 `answer.md`（覆盖写入；不要写其他无关文件）；不要更改一级/二级标题的措辞与顺序；模板中的提示语替换为实际内容。若窗口内某板块确实没有可靠资讯，写「暂无可靠新增」。
 8. 完成后按 Builder 交付摘要要求输出「**结论** / **要点** / **风险 / 待确认**」，不要在摘要中粘贴完整日报。"#;
-
-pub const AI_NEWS_TEMPLATE: &str = r#"# AI 行业资讯日报 · {{date}}
+const LEGACY_AI_NEWS_TEMPLATE: &str = r#"# AI 行业资讯日报 · {{date}}
 
 > 统计周期：{{window_start}} — {{window_end}}（北京时间 · 过去 24 小时）
 
@@ -75,6 +281,64 @@ pub const AI_NEWS_TEMPLATE: &str = r#"# AI 行业资讯日报 · {{date}}
 
 pub const WEEKLY_PROMPT: &str = r#"你是一名严谨的工作助理。请根据下方【本期工作数据】，为我（{{owner_name}}）生成一份工作周报。无需额外联网检索，直接基于注入数据写作。
 
+版式目标：沿用我固定的邮件周报格式——【值班问题】→【本周工作：-专项 / -非专项 → 项目 → 具体进展】→【下周计划】。不写「本周概览 / 重点工作与产出 / 数据说明」等额外章节，不用表格。
+
+要求：
+1. 只使用【本期工作数据】中的事实（Puck 任务与交付物、待办与运行统计）；不得编造工作、数字、人名、项目归属或链接。数据不足时相应位置写「暂无」，并在交付摘要的「风险 / 待确认」中说明缺什么。
+2. 统计周期：{{window_start}} 至 {{window_end}}（北京时间 · 过去 7 天）。同一任务、项目或工作线的多轮迭代与多次交付合并归纳，写结果和当前阶段，不写流水账。
+3. 【值班问题】仅填写明确属于值班、线上故障或事故处理的事项；普通任务失败、待确认或待办不算。每条写 `1. 系统：现象或结果`，下级固定 `a. 影响：…`、`b. 根因：…`、`c. 恢复：…`；原因未明写「待定位」，不得把推测写成事实。没有则只写「暂无」，不要写「本周无」。
+4. 【本周工作】固定分 `-专项`（重点项目 / 产品专项）与 `-非专项`（日常职责、平台 / 链路维护、支撑工作）；两类都保留。每个分类下按项目或工作线用 `1.` 编号，项目名加粗；项目下用缩进 `a.`、`b.` 写“事项 + 结果 / 当前阶段（+ 下一步或时间点）”。不确定是否属于专项时归入 `-非专项`；不要虚构本期没有数据的项目，既有工作线确无进展时写 `a. 暂无`；某分类完全无内容时写 `1. 暂无`。临时、支撑或个人事项放 `-非专项` 下的 `其他`。探索性事项用行内 `【探索】` 开头，子工作线可用行内标签，不单开章节。
+5. 用简短、客观、结论式短句，省略主语“我”；常用写法如「……讨论完成，迭代中」「……开发完成，自测CR中」「……，下周上线」「……上线完成」。能对应到任务的，在 `a.` 末尾用括号注明来源，如 `（[PUCK-38](链接)）`；有链接时用 Markdown 链接，来源只作尾注，不要编造来源。
+6. 【下周计划】只根据本期未完成事项、当前待办及明确的后续安排，提炼 3–6 条可交付事项或明确节点，扁平编号 `1.`、`2.`；不要照抄全部待办，也不要编造新目标。确实没有依据时写 `1. 暂无`。
+7. 严格按【输出模板】输出完整周报，写入工作区 `answer.md`（覆盖写入；不要写其他无关文件）；不改章节顺序，不新增模板之外的章节或表格。模板中的 `……` 必须替换为实际内容，不得残留示例或占位符；按实际项目数量增减 `1.` / `a.` 条目。
+8. 完成后按 Builder 交付摘要要求输出「**结论** / **要点** / **风险 / 待确认**」；不要在摘要中粘贴完整周报。
+
+{{data}}"#;
+
+pub const WEEKLY_TEMPLATE: &str = r#"**【值班问题】**
+
+暂无
+
+**【本周工作】**
+
+-专项
+
+1. **……（专项项目名）**
+
+   a. ……（具体事项），……（结果或当前阶段），……（下一步或时间点）
+
+   b. ……
+
+2. **……（专项项目名）**
+
+   a. 暂无
+
+-非专项
+
+1. **……（职责或平台名）**
+
+   a. ……（具体事项），……（结果或当前阶段），……（下一步或时间点）
+
+   b. ……
+
+2. **……（非专项项目名）**
+
+   a. 暂无
+
+3. **其他**
+
+   a. ……（临时、支撑或个人事项）
+
+**【下周计划】**
+
+1. ……（下周可交付事项）
+2. ……（下周可交付事项）
+3. ……（下周可交付事项）"#;
+
+const WEEKLY_DESC: &str = "每周最后一个工作日 16:00 汇总过去 7 天工作，按【值班问题】【本周工作】【下周计划】输出固定周报模板。";
+const LEGACY_WEEKLY_DESC: &str = "每周最后一个工作日 16:00 汇总过去 7 天工作，固定周报模板。";
+const LEGACY_WEEKLY_PROMPT: &str = r#"你是一名严谨的工作助理。请根据下方【本期工作数据】，为我（{{owner_name}}）生成一份工作周报。无需额外联网检索，直接基于注入数据写作。
+
 要求：
 1. 只使用【本期工作数据】中提供的事实（Puck 平台任务与交付物、平台运行统计、当前待办）；不要编造未出现的工作、数字、人名或链接。数据缺失或不足时，明确写「暂无记录」，并在「数据说明」中注明。
 2. 统计周期：{{window_start}} 至 {{window_end}}（北京时间 · 过去 7 天）。按「重点事项」合并归纳：同一任务的多轮迭代/多次交付合并为一条，不要写流水账。
@@ -83,8 +347,7 @@ pub const WEEKLY_PROMPT: &str = r#"你是一名严谨的工作助理。请根据
 5. 完成后按 Builder 交付摘要要求输出「**结论** / **要点** / **风险 / 待确认**」。
 
 {{data}}"#;
-
-pub const WEEKLY_TEMPLATE: &str = r#"# 工作周报 · {{week_label}}
+const LEGACY_WEEKLY_TEMPLATE: &str = r#"# 工作周报 · {{week_label}}
 
 > 统计周期：{{window_start}} — {{window_end}}（北京时间 · 过去 7 天）
 
@@ -116,22 +379,23 @@ pub const WEEKLY_TEMPLATE: &str = r#"# 工作周报 · {{week_label}}
 
 const CUSTOM_DEFAULT_TITLE: &str = "{{schedule_name}} · {{date}}";
 const AI_NEWS_DEFAULT_TITLE: &str = "AI 行业资讯日报 · {{date}}";
-const WEEKLY_DEFAULT_TITLE: &str = "个人工作周报 · {{week_start}} ~ {{week_end}}";
+const WEEKLY_DEFAULT_TITLE: &str = "【工作周报】{{owner_name}}-{{date_compact}}";
+const LEGACY_WEEKLY_TITLE: &str = "个人工作周报 · {{week_start}} ~ {{week_end}}";
 
 pub fn templates() -> Vec<Value> {
     vec![
         json!({
             "id": PRESET_AI_NEWS, "preset": PRESET_AI_NEWS, "name": "AI 行业资讯日报", "icon": "Newspaper",
-            "desc": "每天 09:00 汇总前 24 小时 AI 行业资讯，固定日报模板。",
+            "desc": AI_NEWS_DESC,
             "mode": "task", "ruleKind": "daily", "timeOfDay": "09:00", "weekday": null,
             "workflow": "answer", "titleTemplate": AI_NEWS_DEFAULT_TITLE,
             "prompt": AI_NEWS_PROMPT, "outputTemplate": AI_NEWS_TEMPLATE,
             "options": {"window": "last_24h", "autoSignoff": true, "scope": "all"},
-            "tags": ["联网调研", "每天", "固定模板"]
+            "tags": ["六大板块", "官方源优先", "每天"]
         }),
         json!({
             "id": PRESET_WEEKLY, "preset": PRESET_WEEKLY, "name": "个人工作周报", "icon": "ClipboardList",
-            "desc": "每周最后一个工作日 16:00 汇总过去 7 天工作，固定周报模板。",
+            "desc": WEEKLY_DESC,
             "mode": "task", "ruleKind": "weekly_last_workday", "timeOfDay": "16:00", "weekday": null,
             "workflow": "answer", "titleTemplate": WEEKLY_DEFAULT_TITLE,
             "prompt": WEEKLY_PROMPT, "outputTemplate": WEEKLY_TEMPLATE,
@@ -814,6 +1078,7 @@ fn schedule_run_json(conn: &rusqlite::Connection, run: &Value, now: i64) -> Valu
         Some(t) => (sv(t, "code"), sv(t, "title"), sv(t, "status"), sv(t, "group_id")),
         None => (String::new(), String::new(), String::new(), String::new()),
     };
+    let requester_name = task.as_ref().map(|t| sv(t, "requester_name")).unwrap_or_default();
     let (_, task_group_slug) = if task_group_id.is_empty() { (String::new(), String::new()) } else { group_meta(conn, &task_group_id) };
     let group_key = if task_group_slug.is_empty() { task_group_id.clone() } else { task_group_slug.clone() };
     let group_q = urlencoding::encode(&group_key).to_string();
@@ -831,12 +1096,57 @@ fn schedule_run_json(conn: &rusqlite::Connection, run: &Value, now: i64) -> Valu
         }).collect(),
         _ => vec![],
     };
+    // Agent runs of this execution, with only the light execution metadata needed by the
+    // schedule page (role / CLI / model / thinking effort / MCP / skills). The full trace
+    // (thoughts + tool chain) is fetched lazily from /api/runs/{runId}/trace when opened.
+    let execution_runs: Vec<Value> = if tid.is_empty() { vec![] } else {
+        q(conn, "SELECT id, role, status, executor, model, started_at, ended_at, input_kind, external_session_id, context_used, context_window, context_pct, stop_reason, error, meta FROM runs WHERE task_id=? ORDER BY started_at ASC, rowid ASC", &[&tid])
+            .into_iter()
+            .map(|rr| {
+                let meta = rr.get("meta").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()).unwrap_or(json!({}));
+                let row_exec = sv(&rr, "executor");
+                let executor = if row_exec.is_empty() { meta.get("executor").and_then(|v| v.as_str()).unwrap_or("").to_string() } else { row_exec };
+                let row_model = sv(&rr, "model");
+                let model = if row_model.is_empty() { meta.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string() } else { row_model };
+                let reasoning = meta.get("reasoning").cloned().unwrap_or(Value::Null);
+                let mcp_servers = meta.get("mcpServers").cloned().unwrap_or(Value::Null);
+                let skills = meta.get("skills").cloned().unwrap_or(Value::Null);
+                let tool_calls = meta.get("toolCalls").and_then(|v| v.as_i64());
+                let thought_chars = meta.get("thoughtChars").and_then(|v| v.as_i64());
+                let tokens = meta.get("tokens").cloned().unwrap_or(Value::Null);
+                let meta_captured = meta.get("mcpServers").is_some() || meta.get("skills").is_some() || meta.get("reasoning").is_some();
+                let light_meta = json!({
+                    "executor": executor, "model": model, "reasoning": reasoning,
+                    "mcpServers": mcp_servers, "skills": skills,
+                    "toolCalls": tool_calls, "thoughtChars": thought_chars, "tokens": tokens,
+                    "metaCaptured": meta_captured,
+                });
+                json!({
+                    "id": sv(&rr, "id"), "role": sv(&rr, "role"), "status": sv(&rr, "status"),
+                    "executor": executor, "model": model, "reasoning": reasoning,
+                    "mcpServers": mcp_servers, "skills": skills,
+                    "toolCalls": tool_calls, "thoughtChars": thought_chars,
+                    "metaCaptured": meta_captured,
+                    "started_at": rr.get("started_at").cloned().unwrap_or(Value::Null),
+                    "ended_at": rr.get("ended_at").cloned().unwrap_or(Value::Null),
+                    "input_kind": sv(&rr, "input_kind"),
+                    "context_used": rr.get("context_used").cloned().unwrap_or(Value::Null),
+                    "context_window": rr.get("context_window").cloned().unwrap_or(Value::Null),
+                    "context_pct": rr.get("context_pct").cloned().unwrap_or(Value::Null),
+                    "stop_reason": sv(&rr, "stop_reason"), "error": sv(&rr, "error"),
+                    "tokens": tokens, "meta": light_meta,
+                })
+            })
+            .collect()
+    };
     let scheduled_for = nv(run, "scheduled_for");
     let started = nv(run, "started_at");
     let finished = run.get("finished_at").and_then(|v| v.as_i64());
     let trigger = sv(run, "trigger");
+    let schedule_name = q1(conn, "SELECT name FROM schedules WHERE id=?", &[&sv(run, "schedule_id")]).map(|r| sv(&r, "name")).unwrap_or_default();
     json!({
         "id": sv(run, "id"), "scheduleId": sv(run, "schedule_id"),
+        "scheduleName": schedule_name,
         "scheduledFor": scheduled_for, "scheduledForLabel": format_run_time(scheduled_for),
         "trigger": trigger, "triggerLabel": if trigger == "manual" { "手动" } else { "自动" },
         "status": status, "statusLabel": run_status_label(&status),
@@ -845,6 +1155,8 @@ fn schedule_run_json(conn: &rusqlite::Connection, run: &Value, now: i64) -> Valu
         "taskStatusLabel": if task_status.is_empty() { String::new() } else { crate::routing::status_label(&task_status).to_string() },
         "taskGroupId": task_group_id, "taskGroupSlug": task_group_slug,
         "artifacts": artifacts,
+        "requesterName": requester_name,
+        "executionRuns": execution_runs,
         "error": sv(run, "error"), "result": sv(run, "result"),
         "startedAt": started, "startedAtLabel": shanghai_datetime(started),
         "finishedAt": finished, "finishedAtLabel": finished.map(shanghai_datetime),
@@ -852,6 +1164,17 @@ fn schedule_run_json(conn: &rusqlite::Connection, run: &Value, now: i64) -> Valu
         "createdAt": scheduled_for,
         "now": now,
     })
+}
+
+/// In-flight scheduled executions for the 「执行中」 page (normal tasks are listed separately).
+pub fn running_schedule_runs(conn: &rusqlite::Connection, gid: &str) -> Vec<Value> {
+    let now = now_ms();
+    let rows = if gid == "all" {
+        q(conn, "SELECT sr.* FROM schedule_runs sr JOIN schedules s ON s.id=sr.schedule_id WHERE sr.status='running' ORDER BY sr.started_at DESC, sr.rowid DESC", &[])
+    } else {
+        q(conn, "SELECT sr.* FROM schedule_runs sr JOIN schedules s ON s.id=sr.schedule_id WHERE sr.status='running' AND s.group_id=? ORDER BY sr.started_at DESC, sr.rowid DESC", &[&gid])
+    };
+    rows.iter().map(|r| schedule_run_json(conn, r, now)).collect()
 }
 
 fn schedule_json(conn: &rusqlite::Connection, row: &Value, now: i64) -> Value {
@@ -930,6 +1253,125 @@ fn insert_draft(conn: &rusqlite::Connection, d: &Draft) -> Result<Value, String>
     get_schedule(conn, &id).ok_or_else(|| "创建定时任务失败".into())
 }
 
+/// Upgrade the seeded weekly report from the old seven-section default to the
+/// owner's fixed email format. Only an untouched legacy default is rewritten;
+/// any customization of the schedule keeps the user's content.
+fn migrate_legacy_weekly_template(conn: &rusqlite::Connection) -> usize {
+    let rows = q(conn, "SELECT * FROM schedules WHERE preset=?", &[&PRESET_WEEKLY]);
+    let mut migrated = 0usize;
+    for row in rows {
+        let untouched = sv(&row, "prompt") == LEGACY_WEEKLY_PROMPT
+            && sv(&row, "output_template") == LEGACY_WEEKLY_TEMPLATE
+            && sv(&row, "title_template") == LEGACY_WEEKLY_TITLE
+            && sv(&row, "description") == LEGACY_WEEKLY_DESC;
+        if !untouched { continue; }
+        let id = sv(&row, "id");
+        if conn.execute(
+            "UPDATE schedules SET description=?, prompt=?, output_template=?, title_template=?, updated_at=? WHERE id=?",
+            rusqlite::params![WEEKLY_DESC, WEEKLY_PROMPT, WEEKLY_TEMPLATE, WEEKLY_DEFAULT_TITLE, now_ms(), id],
+        ).is_ok() {
+            migrated += 1;
+        }
+    }
+    migrated
+}
+
+/// Upgrade the seeded AI news daily from the flat 6–10 item layout to the
+/// categorized six-board layout with official-source and depth requirements.
+/// Only a completely untouched legacy default is rewritten; any customization
+/// of the prompt / template / title / description keeps the user's content.
+fn migrate_legacy_ai_news_template(conn: &rusqlite::Connection) -> usize {
+    let rows = q(conn, "SELECT * FROM schedules WHERE preset=?", &[&PRESET_AI_NEWS]);
+    let mut migrated = 0usize;
+    for row in rows {
+        let untouched_v1 = sv(&row, "prompt") == LEGACY_AI_NEWS_PROMPT
+            && sv(&row, "output_template") == LEGACY_AI_NEWS_TEMPLATE
+            && sv(&row, "title_template") == AI_NEWS_DEFAULT_TITLE
+            && sv(&row, "description") == LEGACY_AI_NEWS_DESC;
+        let untouched_v2 = sv(&row, "prompt") == AI_NEWS_PROMPT_V2
+            && sv(&row, "output_template") == AI_NEWS_TEMPLATE
+            && sv(&row, "title_template") == AI_NEWS_DEFAULT_TITLE
+            && sv(&row, "description") == AI_NEWS_DESC;
+        if !untouched_v1 && !untouched_v2 { continue; }
+        let id = sv(&row, "id");
+        if conn.execute(
+            "UPDATE schedules SET description=?, prompt=?, output_template=?, updated_at=? WHERE id=?",
+            rusqlite::params![AI_NEWS_DESC, AI_NEWS_PROMPT, AI_NEWS_TEMPLATE, now_ms(), id],
+        ).is_ok() {
+            migrated += 1;
+        }
+    }
+    migrated
+}
+
+/// Scheduled executions are execution records, not user task cards, so they must not consume
+/// the workspace task-number sequence (PUCK-xx etc.). New runs get a separate `SCH-*`
+/// execution code; this migration also renumbers historical scheduled task rows and restores
+/// each workspace's task_seq to the max non-scheduled task number.
+fn migrate_scheduled_task_codes(conn: &rusqlite::Connection) -> usize {
+    let rows = q(conn, "SELECT * FROM tasks WHERE COALESCE(schedule_id,'')<>'' AND code NOT LIKE 'SCH-%' ORDER BY created_at ASC, id ASC", &[]);
+    let mut migrated = 0usize;
+    for t in rows {
+        let tid = sv(&t, "id");
+        let old_code = sv(&t, "code");
+        let created = nv(&t, "created_at");
+        let old_ws = sv(&t, "workspace");
+        let mut new_code = schedule_execution_code(conn, created, &tid);
+        let mut new_ws = old_ws.clone();
+        if !old_ws.is_empty() {
+            let old_path = std::path::PathBuf::from(&old_ws);
+            let parent = old_path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+            let mut new_path = parent.join(&new_code);
+            let mut n = 1usize;
+            while new_path.exists() && new_path != old_path {
+                n += 1;
+                new_code = format!("{}-{}", schedule_execution_code(conn, created, &tid), n);
+                new_path = parent.join(&new_code);
+            }
+            if old_path.exists() {
+                if let Err(e) = std::fs::rename(&old_path, &new_path) {
+                    eprintln!("[schedule] skip code migration {}: rename workspace failed: {}", old_code, e);
+                    continue;
+                }
+            }
+            new_ws = new_path.to_string_lossy().to_string();
+        }
+        if conn.execute("UPDATE tasks SET code=?, workspace=?, updated_at=? WHERE id=?", rusqlite::params![new_code, new_ws, now_ms(), tid]).is_ok() {
+            // Keep any stored preview link pointing at the renamed execution code.
+            let _ = conn.execute("UPDATE artifacts SET preview_url=REPLACE(preview_url, ?, ?) WHERE task_id=?", rusqlite::params![format!("/preview/{}", old_code), format!("/preview/{}", new_code), tid]);
+            migrated += 1;
+        }
+    }
+    if migrated > 0 {
+        for g in q(conn, "SELECT id, slug, task_prefix FROM groups", &[]) {
+            let gid = sv(&g, "id");
+            let prefix = { let slug = sv(&g, "slug"); if slug.is_empty() { sv(&g, "task_prefix") } else { slug.to_ascii_uppercase() } };
+            if prefix.is_empty() { continue; }
+            let prefix_dash = format!("{}-", prefix);
+            let max_seq = q(conn, "SELECT code FROM tasks WHERE group_id=? AND COALESCE(schedule_id,'')=''", &[&gid]).iter()
+                .filter_map(|r| { let code = sv(r, "code"); code.strip_prefix(&prefix_dash).and_then(|x| x.parse::<i64>().ok()) })
+                .max().unwrap_or(0);
+            let _ = conn.execute("UPDATE groups SET task_seq=? WHERE id=?", rusqlite::params![max_seq, gid]);
+        }
+    }
+    migrated
+}
+
+fn schedule_execution_code(conn: &rusqlite::Connection, at_ms: i64, seed: &str) -> String {
+    let (date, _) = shanghai_date_weekday(at_ms);
+    let compact = date.replace('-', "");
+    let seed_tail = seed.rsplit('_').next().unwrap_or(seed);
+    let tail: String = seed_tail.chars().filter(|c| c.is_ascii_alphanumeric()).take(6).collect::<String>().to_uppercase();
+    let base = format!("SCH-{}-{}", compact, if tail.is_empty() { "RUN".to_string() } else { tail });
+    let mut candidate = base.clone();
+    let mut n = 1usize;
+    while q1(conn, "SELECT id FROM tasks WHERE code=?", &[&candidate]).is_some() {
+        n += 1;
+        candidate = format!("{}-{}", base, n);
+    }
+    candidate
+}
+
 pub fn init(state: &AppState) {
     let conn = state.db.lock().unwrap();
     let now = now_ms();
@@ -948,6 +1390,18 @@ pub fn init(state: &AppState) {
         }
         let _ = conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)", rusqlite::params![SEED_MARKER_KEY, json!(now).to_string()]);
         eprintln!("[schedule] seeded {} preset schedule(s)", created);
+    }
+    let migrated = migrate_legacy_weekly_template(&conn);
+    if migrated > 0 {
+        eprintln!("[schedule] migrated {} legacy weekly report template(s)", migrated);
+    }
+    let migrated_ai = migrate_legacy_ai_news_template(&conn);
+    if migrated_ai > 0 {
+        eprintln!("[schedule] migrated {} legacy AI news template(s)", migrated_ai);
+    }
+    let renumbered = migrate_scheduled_task_codes(&conn);
+    if renumbered > 0 {
+        eprintln!("[schedule] renumbered {} scheduled task code(s) to SCH-*", renumbered);
     }
     // Repair missing next_run_at (e.g. a row inserted by a test/older build).
     let rows = q(&conn, "SELECT * FROM schedules WHERE next_run_at IS NULL", &[]);
@@ -1140,6 +1594,7 @@ fn template_vars_for_sched(cfg: &Config, sched: &Value, options: &Value, now: i6
     let scope = options.get("scope").and_then(|v| v.as_str()).unwrap_or("all");
     let scope_label = if scope == "group" { format!("仅工作空间「{}」", sv(sched, "group_id")) } else { "全部工作空间".to_string() };
     let mut vars: HashMap<String, String> = HashMap::new();
+    vars.insert("date_compact".into(), date.replace('-', ""));
     vars.insert("date".into(), date);
     vars.insert("weekday".into(), weekday_cn(wd).to_string());
     vars.insert("now".into(), shanghai_datetime(now));
@@ -1166,9 +1621,10 @@ async fn create_scheduled_task(state: &AppState, sched: &Value, run_id: &str, ti
         let conn = state.db.lock().unwrap();
         if q1(&conn, "SELECT id FROM groups WHERE id=?", &[&gid]).is_none() { return Err(format!("工作空间不存在：{}", gid)); }
         let requester = json!({"userId": state.cfg.owner_username, "name": state.cfg.owner_name});
+        let exec_code = schedule_execution_code(&conn, scheduled_for, run_id);
         let created = crate::routing::create_task(
             state, &conn, &gid, prompt, Some(title), &requester, "schedule", None,
-            workflow.as_deref(), project_id.as_deref(),
+            workflow.as_deref(), project_id.as_deref(), Some(&exec_code),
         );
         let tid = task_id(&created);
         let ts = now_ms();
@@ -1873,6 +2329,190 @@ mod tests {
         });
         assert!(full.starts_with("# AI 行业资讯日报 · 2026-12-30"));
         assert!(full.contains("2026-12-29 09:00 — 2026-12-30 09:00"));
+    }
+
+    #[test]
+    fn weekly_report_template_matches_personal_email_format() {
+        let cfg = Config::load();
+        let sched = json!({
+            "preset": PRESET_WEEKLY,
+            "name": "个人工作周报",
+            "group_id": "default",
+            "prompt": WEEKLY_PROMPT,
+            "output_template": WEEKLY_TEMPLATE,
+            "title_template": WEEKLY_DEFAULT_TITLE,
+        });
+        let now = at("2026-12-31", 16, 0);
+        let start = now - 7 * 86_400_000;
+        let options = json!({"window": "last_7d"});
+        let (title, prompt) = compose_task_prompt(
+            &cfg, &sched, &options, now, start, now, "【本期工作数据】\n\n### 测试数据\n- PUCK-1 示例",
+        );
+        assert_eq!(title, format!("【工作周报】{}-20261231", cfg.owner_name));
+        assert!(prompt.contains("**【值班问题】**"), "prompt should carry the personal section format");
+        assert!(prompt.contains("-专项\n\n1. **……（专项项目名）**"));
+        assert!(prompt.contains("\n-非专项\n\n1. **……（职责或平台名）**"));
+        assert!(prompt.contains("**【下周计划】**"));
+        assert!(prompt.contains("不要写「本周无」"));
+        assert!(!WEEKLY_TEMPLATE.contains("本周概览"));
+        assert!(!WEEKLY_TEMPLATE.contains("数据说明"));
+        assert!(!prompt.contains("## 一、本周概览"));
+        // Open-source data sources only: the prompt references platform data, not external integrations.
+        assert!(WEEKLY_PROMPT.contains("Puck 任务与交付物、待办与运行统计"));
+
+        let vars = template_vars_for_sched(&cfg, &sched, &options, now, start, now, "");
+        assert_eq!(vars.get("date_compact").map(String::as_str), Some("20261231"));
+        let tpl = template_value(PRESET_WEEKLY).unwrap();
+        assert_eq!(sv(&tpl, "desc"), WEEKLY_DESC);
+        assert_eq!(sv(&tpl, "titleTemplate"), WEEKLY_DEFAULT_TITLE);
+    }
+
+    #[test]
+    fn legacy_weekly_template_migrates_only_when_untouched() {
+        let conn = mem();
+        let mut legacy = template_draft(PRESET_WEEKLY, "default");
+        legacy.description = LEGACY_WEEKLY_DESC.into();
+        legacy.prompt = LEGACY_WEEKLY_PROMPT.into();
+        legacy.output_template = LEGACY_WEEKLY_TEMPLATE.into();
+        legacy.title_template = LEGACY_WEEKLY_TITLE.into();
+        let merged = insert_draft(&conn, &legacy).unwrap();
+        let merged_id = sv(&merged, "id");
+
+        let mut customized = legacy.clone();
+        customized.prompt = "只汇总 A 项目，保留我自己的写法".into();
+        let custom = insert_draft(&conn, &customized).unwrap();
+        let custom_id = sv(&custom, "id");
+
+        assert_eq!(migrate_legacy_weekly_template(&conn), 1);
+        let row = q1(&conn, "SELECT * FROM schedules WHERE id=?", &[&merged_id]).unwrap();
+        assert_eq!(sv(&row, "description"), WEEKLY_DESC);
+        assert_eq!(sv(&row, "prompt"), WEEKLY_PROMPT);
+        assert_eq!(sv(&row, "output_template"), WEEKLY_TEMPLATE);
+        assert_eq!(sv(&row, "title_template"), WEEKLY_DEFAULT_TITLE);
+
+        let kept = q1(&conn, "SELECT * FROM schedules WHERE id=?", &[&custom_id]).unwrap();
+        assert_eq!(sv(&kept, "prompt"), "只汇总 A 项目，保留我自己的写法");
+        assert_eq!(sv(&kept, "output_template"), LEGACY_WEEKLY_TEMPLATE);
+        assert_eq!(sv(&kept, "title_template"), LEGACY_WEEKLY_TITLE);
+        assert_eq!(sv(&kept, "description"), LEGACY_WEEKLY_DESC);
+        assert_eq!(migrate_legacy_weekly_template(&conn), 0, "migration must be idempotent");
+    }
+
+    #[test]
+    fn ai_news_template_has_six_boards_and_depth_sections() {
+        let cfg = Config::load();
+        let sched = json!({
+            "preset": PRESET_AI_NEWS,
+            "name": "AI 行业资讯日报",
+            "group_id": "default",
+            "prompt": AI_NEWS_PROMPT,
+            "output_template": AI_NEWS_TEMPLATE,
+            "title_template": AI_NEWS_DEFAULT_TITLE,
+        });
+        let now = at("2026-12-30", 9, 0);
+        let start = now - 24 * 3600 * 1000;
+        let options = json!({"window": "last_24h"});
+        let (title, prompt) = compose_task_prompt(&cfg, &sched, &options, now, start, now, "");
+        assert_eq!(title, "AI 行业资讯日报 · 2026-12-30");
+        for section in [
+            "## 一、行业与政策",
+            "## 二、模型与前沿",
+            "## 三、工具与产品",
+            "## 四、落地与用法",
+            "## 五、算力与基础设施",
+            "## 六、安全与风险",
+            "## 趋势研判",
+            "## 深读",
+            "## 本期覆盖",
+        ] {
+            assert!(prompt.contains(section), "missing section: {}", section);
+        }
+        assert!(prompt.contains("热度分 S/A/B"));
+        assert!(prompt.contains("一手来源优先"));
+        assert!(prompt.contains("本窗口无高热度新增"));
+        assert!(prompt.contains("2 家独立可信媒体交叉验证"));
+        assert!(prompt.contains("事实（2–3 句"));
+        assert!(prompt.contains("- **热度**：S · 依据"));
+        assert!(prompt.contains("- **解读**"));
+        assert!(prompt.contains("- **跟踪**"));
+        assert!(prompt.contains("硬性时间盒"));
+        assert!(!prompt.contains("## 重点资讯"), "old flat layout must be gone");
+        let tpl = template_value(PRESET_AI_NEWS).unwrap();
+        assert_eq!(sv(&tpl, "desc"), AI_NEWS_DESC);
+        assert_eq!(tpl["tags"], json!(["六大板块", "官方源优先", "每天"]));
+    }
+
+    #[test]
+    fn legacy_ai_news_template_migrates_only_when_untouched() {
+        let conn = mem();
+        let mut legacy = template_draft(PRESET_AI_NEWS, "default");
+        legacy.description = LEGACY_AI_NEWS_DESC.into();
+        legacy.prompt = LEGACY_AI_NEWS_PROMPT.into();
+        legacy.output_template = LEGACY_AI_NEWS_TEMPLATE.into();
+        legacy.title_template = AI_NEWS_DEFAULT_TITLE.into();
+        let merged = insert_draft(&conn, &legacy).unwrap();
+        let merged_id = sv(&merged, "id");
+
+        let mut customized = legacy.clone();
+        customized.prompt = "只保留我自己的资讯格式".into();
+        let custom = insert_draft(&conn, &customized).unwrap();
+        let custom_id = sv(&custom, "id");
+
+        // The first categorized rollout (v2 prompt, final template) must also upgrade.
+        let mut v2 = legacy.clone();
+        v2.description = AI_NEWS_DESC.into();
+        v2.prompt = AI_NEWS_PROMPT_V2.into();
+        v2.output_template = AI_NEWS_TEMPLATE.into();
+        let v2_row = insert_draft(&conn, &v2).unwrap();
+        let v2_id = sv(&v2_row, "id");
+
+        assert_eq!(migrate_legacy_ai_news_template(&conn), 2);
+        let row = q1(&conn, "SELECT * FROM schedules WHERE id=?", &[&merged_id]).unwrap();
+        assert_eq!(sv(&row, "description"), AI_NEWS_DESC);
+        assert_eq!(sv(&row, "prompt"), AI_NEWS_PROMPT);
+        assert_eq!(sv(&row, "output_template"), AI_NEWS_TEMPLATE);
+        assert_eq!(sv(&row, "title_template"), AI_NEWS_DEFAULT_TITLE);
+        let upgraded = q1(&conn, "SELECT * FROM schedules WHERE id=?", &[&v2_id]).unwrap();
+        assert_eq!(sv(&upgraded, "prompt"), AI_NEWS_PROMPT);
+        assert_eq!(sv(&upgraded, "description"), AI_NEWS_DESC);
+        assert_eq!(sv(&upgraded, "output_template"), AI_NEWS_TEMPLATE);
+
+        let kept = q1(&conn, "SELECT * FROM schedules WHERE id=?", &[&custom_id]).unwrap();
+        assert_eq!(sv(&kept, "prompt"), "只保留我自己的资讯格式");
+        assert_eq!(sv(&kept, "output_template"), LEGACY_AI_NEWS_TEMPLATE);
+        assert_eq!(sv(&kept, "description"), LEGACY_AI_NEWS_DESC);
+        assert_eq!(migrate_legacy_ai_news_template(&conn), 0, "migration must be idempotent");
+    }
+
+    #[test]
+    fn scheduled_executions_get_sch_codes_without_consuming_task_sequence() {
+        let conn = mem();
+        let ts = at("2026-12-29", 15, 0);
+        let root = std::env::temp_dir().join(format!("puck-sch-test-{}-{}", now_ms(), std::process::id()));
+        let old_ws = root.join("PUCK-99");
+        let old_ws_s = old_ws.to_string_lossy().to_string();
+        let _ = std::fs::create_dir_all(&old_ws);
+        conn.execute("INSERT INTO tasks(id,code,title,prompt,status,group_id,created_at,updated_at) VALUES('t-normal','PUCK-5','普通任务','p','done','default',?,?)", rusqlite::params![ts, ts]).unwrap();
+        conn.execute("INSERT INTO tasks(id,code,title,prompt,status,group_id,created_at,updated_at,workspace,schedule_id) VALUES('t-sched','PUCK-99','定时日报','p','done','default',?,?,?,'sch1')", rusqlite::params![ts, ts, old_ws_s]).unwrap();
+        conn.execute("UPDATE groups SET task_seq=99 WHERE id='default'", []).unwrap();
+
+        assert_eq!(migrate_scheduled_task_codes(&conn), 1);
+        let sched = q1(&conn, "SELECT * FROM tasks WHERE id='t-sched'", &[]).unwrap();
+        assert!(sv(&sched, "code").starts_with("SCH-"), "scheduled task must get a separate execution code");
+        assert_eq!(sv(&sched, "code"), "SCH-20261229-TSCHED");
+        assert_eq!(sv(&sched, "workspace"), root.join("SCH-20261229-TSCHED").to_string_lossy().to_string(), "workspace directory follows the new execution code");
+        assert!(!old_ws.exists() && root.join("SCH-20261229-TSCHED").exists(), "workspace must be renamed on disk");
+        let normal = q1(&conn, "SELECT * FROM tasks WHERE id='t-normal'", &[]).unwrap();
+        assert_eq!(sv(&normal, "code"), "PUCK-5");
+        let seq = q1(&conn, "SELECT task_seq FROM groups WHERE id='default'", &[]).unwrap().get("task_seq").and_then(|v| v.as_i64());
+        assert_eq!(seq, Some(5), "task_seq must be restored to the max non-scheduled task number");
+        assert_eq!(migrate_scheduled_task_codes(&conn), 0, "renumbering must be idempotent");
+
+        // New SCH codes are date-based and never collide with existing codes.
+        assert_eq!(schedule_execution_code(&conn, ts, "run_abc123"), "SCH-20261229-ABC123");
+        conn.execute("INSERT INTO tasks(id,code,title,prompt,status,group_id,created_at,updated_at) VALUES('t-dup','SCH-20261229-ABC123','x','p','done','default',?,?)", rusqlite::params![ts, ts]).unwrap();
+        assert_eq!(schedule_execution_code(&conn, ts, "run_abc123"), "SCH-20261229-ABC123-2", "collision gets a numeric suffix");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

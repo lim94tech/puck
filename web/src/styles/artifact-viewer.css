@@ -1,0 +1,148 @@
+/* Shared artifact viewer: Markdown / JSON / YAML / TOML / image / draw.io. */
+.av-root { min-width: 0; color: var(--ink); }
+.av-root .av-md { font-size: 13px; line-height: 1.75; overflow-wrap: anywhere; }
+.av-root .av-md h1, .av-root .av-md h2, .av-root .av-md h3 { margin-top: 1.1em; }
+.av-raw { margin: 0; padding: 12px 13px; border: 1px solid var(--line-2); border-radius: 10px; background: #fbfcfe; color: var(--ink-2); font-family: var(--mono); font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 66vh; overflow: auto; }
+.av-image img { display: block; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line-2); background: #fff; }
+
+.av-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 8px; padding: 7px 9px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--paper-2); }
+.av-format { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 11px; font-weight: 600; margin-right: 2px; }
+.av-mode-tabs { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: #fff; }
+.av-mode-tabs button { border: 0; background: transparent; border-radius: var(--r-pill); padding: 3px 9px; color: var(--muted); font: inherit; font-size: 10.5px; cursor: pointer; }
+.av-mode-tabs button.is-on { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
+.av-tool-btn { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: #fff; color: var(--ink-2); font: inherit; font-size: 10.5px; cursor: pointer; }
+.av-tool-btn:hover { border-color: #c7d2fe; color: var(--accent-dark); }
+.av-copy { margin-left: auto; }
+
+.av-structured { display: flex; flex-direction: column; min-width: 0; }
+.av-tree { max-height: 64vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: #fbfcfe; font-family: var(--mono); font-size: 11.5px; line-height: 1.7; }
+.av-node { margin: 0; }
+.av-summary { display: list-item; list-style: none; cursor: pointer; padding: 1px 0; border-radius: 4px; user-select: text; }
+.av-summary::-webkit-details-marker { display: none; }
+.av-summary:hover { background: rgba(99, 102, 241, .06); }
+.av-caret { display: inline-block; width: 0; height: 0; margin: 0 5px 0 1px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid var(--muted-2); vertical-align: 1px; transition: transform var(--dur-1); }
+.av-node[open] > .av-summary .av-caret { transform: rotate(90deg); }
+.av-children { margin-left: 14px; padding-left: 8px; border-left: 1px dashed var(--line); }
+.av-key { color: #0f766e; }
+.av-colon { color: var(--muted-2); margin-right: 5px; }
+.av-collection { color: var(--muted); font-size: 10.5px; }
+.av-leaf { padding: 0; overflow-wrap: anywhere; }
+.av-val { white-space: pre-wrap; overflow-wrap: anywhere; }
+.av-val.is-string { color: #15803d; }
+.av-val.is-number { color: #1d4ed8; }
+.av-val.is-boolean { color: #7c3aed; }
+.av-val.is-null { color: var(--muted-2); font-style: italic; }
+.av-val.is-date { color: #b45309; }
+.av-parse-warn { display: flex; align-items: flex-start; gap: 5px; margin-bottom: 7px; padding: 7px 9px; border: 1px solid #fde68a; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 11px; line-height: 1.55; }
+.av-parse-warn svg { flex: none; margin-top: 2px; }
+
+.av-drawio { min-width: 0; }
+.av-dio-pages { flex-wrap: wrap; }
+.av-dio-hint { color: var(--muted); font-size: 10.5px; line-height: 1.4; }
+.av-dio-canvas { overflow: auto; padding: 10px; border: 1px solid var(--line-2); border-radius: 10px; background: #fff; }
+.av-dio-canvas svg { display: block; width: 100%; height: auto; min-width: 640px; }
+
+/* Office / PDF / HTML */
+.av-office { --viewer-canvas: #eef2f7; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.av-toolbar-end { margin-left: auto; }
+.av-office-loading { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; background: var(--paper-2); color: var(--muted); font-size: 11.5px; }
+.av-docx-host { max-height: 68vh; overflow: auto; scrollbar-gutter: stable; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--viewer-canvas); }
+.av-docx-host .docx-wrapper { padding: 0; background: transparent; zoom: var(--docx-fit, 1); }
+.av-docx-host .docx-wrapper > section.docx { margin: 0 auto 14px; border: 1px solid rgba(15, 23, 42, .08); border-radius: 2px; box-shadow: var(--shadow-card); }
+.av-docx-host .docx-wrapper > section.docx:last-child { margin-bottom: 0; }
+/* Word's default Symbol bullet (U+F0B7) is unavailable on many systems and
+   renders as tofu. Use the design system's font with a real bullet instead. */
+.av-docx-host .docx-wrapper p[class*="docx_listbullet"]::before { content: "•\9 " !important; font-family: var(--sans) !important; }
+.av-toolbar .av-sheet-tabs { gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-pill); background: #fff; }
+.av-sheet-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 4px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper-2); }
+.av-sheet-tabs button { border: 0; background: transparent; border-radius: var(--r-pill); padding: 3px 10px; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; transition: background var(--dur-2), color var(--dur-2); }
+.av-sheet-tabs button:hover { color: var(--accent-dark); }
+.av-sheet-tabs button.is-on { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
+.av-sheet-meta { color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+.av-sheet-meta b { color: var(--ink-2); font-weight: 600; }
+.av-sheet-wrap { max-height: 64vh; overflow: auto; scrollbar-gutter: stable; border: 1px solid var(--line-2); border-radius: 10px; background: #fff; }
+.av-sheet-table { width: 100%; border-collapse: collapse; font-size: 11.5px; line-height: 1.5; }
+.av-sheet-table th, .av-sheet-table td { padding: 5px 8px; border: 1px solid var(--line-2); vertical-align: top; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 360px; }
+.av-sheet-table th { position: sticky; top: 0; z-index: 1; background: var(--paper-2); color: var(--ink-2); font-weight: 600; }
+.av-sheet-table tr:nth-child(even) td { background: #fbfcfe; }
+.av-pptx-host { max-height: 72vh; overflow: auto; scrollbar-gutter: stable; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--viewer-canvas); }
+.av-pptx-host .pptx-preview-wrapper { width: 100% !important; height: auto !important; overflow: visible !important; background: transparent !important; margin: 0 auto !important; }
+.av-pptx-host .pptx-preview-slide-wrapper { margin-bottom: 14px !important; border: 1px solid rgba(15, 23, 42, .08); border-radius: 3px; box-shadow: var(--shadow-card); }
+.av-pptx-host .pptx-preview-slide-wrapper:last-child { margin-bottom: 0 !important; }
+.av-pptx-host .pptx-preview-wrapper-next, .av-pptx-host .pptx-preview-wrapper-pagination { display: none !important; }
+.av-pdf-stage { position: relative; display: block; min-height: 420px; max-height: 70vh; overflow: auto; scrollbar-gutter: stable; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--viewer-canvas); outline: none; }
+.av-pdf-stage:focus-visible { box-shadow: var(--ring-accent); }
+.av-pdf-canvas { display: block; margin: 0 auto; border: 1px solid rgba(15, 23, 42, .10); border-radius: 2px; background: #fff; box-shadow: var(--shadow-card); }
+.av-pdf-canvas.is-empty { display: none; }
+.av-pdf-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; background: var(--viewer-canvas); color: var(--muted); font-size: 12px; }
+.av-pdf-toolbar { row-gap: 6px; }
+.av-pager, .av-zoom { display: inline-flex; align-items: center; gap: 3px; }
+.av-page-indicator { min-width: 54px; text-align: center; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.av-page-indicator b { color: var(--ink); font-weight: 600; }
+.av-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink-2); cursor: pointer; transition: background var(--dur-2), border-color var(--dur-2), color var(--dur-2); }
+.av-icon-btn:hover:not(:disabled) { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-dark); }
+.av-icon-btn:focus-visible { outline: none; box-shadow: var(--ring-accent); }
+.av-icon-btn:disabled { opacity: .36; cursor: not-allowed; }
+.av-zoom-val { min-width: 42px; height: 25px; padding: 0 4px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); font: inherit; font-size: 10.5px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.av-zoom-val:hover { background: var(--accent-soft); color: var(--accent-dark); }
+.av-zoom-val:focus-visible { outline: none; box-shadow: var(--ring-accent); }
+.av-html-frame { display: block; width: 100%; height: 68vh; min-height: 420px; border: 1px solid var(--line-2); border-radius: 10px; background: #fff; }
+.av-html .av-toolbar { margin-bottom: 6px; }
+.av-csv .av-sheet-wrap, .av-tsv .av-sheet-wrap { max-height: 66vh; }
+
+/* Preview panel / reader adjustments */
+.artlib-pv-body { display: flex; flex-direction: column; }
+.artlib-pv-content { flex: 0 0 auto; width: 100%; }
+.artlib-pv-content .av-toolbar { margin-top: 2px; }
+.preview-scroll .av-tree, .preview-scroll .av-raw { max-height: 62vh; }
+.reader-paper .av-tree, .reader-paper .av-raw { max-height: 68vh; }
+
+/* In the right-hand preview drawer every viewer that owns an internal scroll
+   surface uses the full body height (and the widened panel), so there is no
+   dead area under slides, pages, tables, trees, diagrams or embedded pages. */
+.artlib-pv-body:has(.av-office, .av-structured, .av-drawio, .av-html, .av-image) { overflow: hidden; }
+.artlib-pv-content:has(.av-office, .av-structured, .av-drawio, .av-html, .av-image) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.artlib-pv-content:has(.av-office, .av-structured, .av-drawio, .av-html, .av-image) > .av-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.artlib-pv-content:has(.av-office) .av-office { flex: 1; min-height: 0; }
+.artlib-pv-content:has(.av-office) .av-docx-host,
+.artlib-pv-content:has(.av-office) .av-pptx-host,
+.artlib-pv-content:has(.av-office) .av-pdf-stage,
+.artlib-pv-content:has(.av-office) .av-sheet-wrap { flex: 1 1 auto; min-height: 0; max-height: none; }
+.artlib-pv-content:has(.av-office) .av-sheet-wrap { background: #fff; }
+.artlib-pv-content:has(.av-structured) .av-structured { flex: 1; min-height: 0; }
+.artlib-pv-content:has(.av-structured) .av-tree,
+.artlib-pv-content:has(.av-structured) > .av-root > .av-structured > .av-raw { flex: 1; min-height: 0; max-height: none; }
+.artlib-pv-content:has(.av-drawio) .av-drawio { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.artlib-pv-content:has(.av-drawio) .av-dio-canvas { flex: 1; min-height: 0; max-height: none; }
+.artlib-pv-content:has(.av-html) .av-html { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.artlib-pv-content:has(.av-html) .av-html-frame { flex: 1; height: auto; min-height: 0; }
+.artlib-pv-content:has(.av-image) .av-image { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.artlib-pv-content:has(.av-image) .av-image img { max-height: 100%; width: auto; max-width: 100%; object-fit: contain; }
+
+/* Task detail + reader: keep a single scroll surface in the preview column.
+   The card/page scrolls; document, slide, table, tree and diagram viewers flow
+   at full height instead of opening a second scrollbar beside the page. HTML
+   keeps its own iframe scroll (the host card then grows naturally). */
+.preview-scroll .av-docx-host,
+.preview-scroll .av-pptx-host,
+.preview-scroll .av-pdf-stage,
+.preview-scroll .av-sheet-wrap,
+.preview-scroll .av-dio-canvas { max-height: none; overflow: visible; }
+.preview-scroll .av-tree,
+.preview-scroll .av-raw { max-height: none; }
+.preview-scroll:has(.av-html) { overflow: visible; max-height: none; }
+.preview-scroll .av-html-frame { height: clamp(380px, 62vh, 680px); min-height: 0; }
+.reader-paper .av-docx-host,
+.reader-paper .av-pptx-host,
+.reader-paper .av-pdf-stage,
+.reader-paper .av-sheet-wrap,
+.reader-paper .av-dio-canvas { max-height: none; overflow: visible; }
+.reader-paper .av-tree,
+.reader-paper .av-raw { max-height: none; }
+.reader-paper .av-html-frame { height: clamp(420px, 68vh, 760px); }
+@media (max-width: 640px) {
+  .av-docx-host, .av-sheet-wrap, .av-pptx-host, .av-pdf-stage { max-height: 60vh; }
+  .av-pdf-stage { min-height: 320px; }
+  .av-html-frame { height: 62vh; min-height: 340px; }
+  .av-pdf-toolbar .av-dio-hint.av-toolbar-end { display: none; }
+}

@@ -1,0 +1,157 @@
+/* ==========================================================================
+   Sidebar (v0.9.53)
+   - fixed brand / workspace above, independently scrollable navigation,
+     pinned feedback / connection status / user footer;
+   - prominent first-level groups, nested submenu items, "新建任务" as a
+     submenu action inside 任务;
+   - collapsible desktop rail (80px) with a floating border handle, compact
+     workspace logo, grouped icon separators and a tidy two-light status pill.
+   Loaded after mobile-shell so shell rules are explicit here.
+   ========================================================================== */
+.sidebar { transition: width var(--dur-3) ease, padding var(--dur-3) ease; }
+.main { transition: margin-left var(--dur-3) ease; }
+@media (min-width: 961px) { .sidebar { overflow: visible; } }
+
+.sidebar-top { flex: none; }
+.sidebar-brand-row { display: flex; align-items: center; }
+.sidebar-brand-row .brand { flex: 1; min-width: 0; padding: 2px 6px 14px; }
+
+/* floating handle sitting on the sidebar border (both expanded and rail) */
+.sidebar-collapse-btn {
+  position: absolute; top: 22px; right: -12px; z-index: 6;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; margin: 0; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%;
+  background: #fff; color: var(--muted); box-shadow: var(--shadow-control-sm);
+  cursor: pointer; transition: background var(--dur-2), color var(--dur-2), border-color var(--dur-2), box-shadow var(--dur-2);
+}
+.sidebar-collapse-btn:hover { color: var(--accent-dark); border-color: var(--accent-line); background: #fff; box-shadow: var(--shadow-hover-compact); }
+.sidebar-collapse-btn:focus-visible { outline: none; box-shadow: var(--ring-accent); }
+.sidebar-collapse-btn:active { transform: translateY(0.5px); }
+
+/* ---------- scroll region (thin, elegant, only the menu scrolls) ---------- */
+.sidebar-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  padding: 2px 4px 10px 0; margin-right: -4px; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent;
+  scrollbar-gutter: stable;
+}
+.sidebar-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; border: 1px solid #fff; }
+.sidebar-scroll::-webkit-scrollbar-thumb:hover { background: #a5b4fc; }
+
+/* ---------- first-level navigation ---------- */
+.nav-group + .nav-group { margin-top: 6px; }
+.nav-group.is-root-group { margin-bottom: 6px; }
+.nav-group-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; margin: 0; padding: 9px 10px; border: 0; border-radius: var(--r-input);
+  background: transparent; color: var(--ink); font-family: inherit;
+  font-size: 14px; font-weight: 650; letter-spacing: 0; text-align: left; cursor: pointer;
+  transition: background var(--dur-2), color var(--dur-2);
+}
+.nav-group-toggle:hover { background: var(--paper-2); color: var(--ink); }
+.nav-group-toggle.is-current { color: var(--ink); }
+.nav-group-heading { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.nav-group-heading svg { flex: none; color: var(--muted); opacity: 1; transition: color var(--dur-2); }
+.nav-group-toggle:hover .nav-group-heading svg,
+.nav-group-toggle.is-current .nav-group-heading svg { color: var(--accent); }
+.nav-group-toggle > .nav-group-chevron { flex: none; opacity: .5; color: var(--muted); }
+.nav-group-toggle:hover > .nav-group-chevron { opacity: .9; }
+
+/* nested submenu */
+.nav-group-items { margin-left: 17px; padding-left: 10px; border-left: 1px solid var(--line); gap: 2px; }
+.nav-group.is-root-group > .nav-group-items { margin-left: 0; padding-left: 0; border-left: 0; }
+.nav-group-items .nav-item { min-height: 32px; padding: 7px 10px; gap: 9px; border-radius: 8px; font-size: 13px; }
+.nav-group-items .nav-item svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.nav-group-items .nav-item:hover svg { color: var(--ink-2); }
+.nav-group-items .nav-item.is-on svg { color: var(--accent); }
+.nav-group-items .nav-item.is-root { min-height: 38px; padding: 9px 10px; gap: 9px; font-size: 14px; font-weight: 650; color: var(--ink); }
+.nav-group-items .nav-item.is-root svg { width: 17px; height: 17px; }
+.nav-group-items .nav-item.is-root.is-on { color: var(--accent-dark); }
+
+/* "新建任务" — a submenu action inside 任务, quiet but easy to find */
+.nav-group-items .nav-item.nav-new-task {
+  width: 100%; min-height: 32px; margin: 2px 0 5px; padding: 6px 10px; gap: 9px;
+  border: 1px solid var(--accent-line); border-radius: 8px;
+  background: var(--accent-soft); color: var(--accent-dark);
+  font-size: 12.5px; font-weight: 600; text-align: left;
+}
+.nav-group-items .nav-item.nav-new-task:hover { background: #e0e7ff; border-color: #c7d2fe; color: var(--accent-dark); }
+.nav-new-task .nav-new-ico {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 6px; background: #fff; color: var(--accent);
+  box-shadow: var(--shadow-1);
+}
+.nav-new-task .nav-new-ico svg { width: 14px; height: 14px; color: var(--accent); }
+
+/* ---------- pinned footer ---------- */
+.sidebar-footer { flex: none; padding-top: 10px; border-top: 1px solid var(--line); background: #fff; }
+.sidebar-footer .side-util { margin: 0 0 8px; }
+.sidebar-footer .side-health { padding: 0 4px 8px; }
+.sidebar-footer .side-user { border-top: 0; margin-top: 0; padding: 8px 7px 2px; }
+
+@media (max-width: 960px) {
+  .sidebar { overflow: hidden; }
+  .sidebar-collapse-btn { display: none; }
+  .sidebar-brand-row .brand { padding: 2px 8px 12px; }
+  .sidebar-scroll { padding-right: 2px; margin-right: -2px; }
+  .nav-group-toggle { min-height: 40px; padding: 9px 12px; font-size: 14px; }
+  .nav-group-items { margin-left: 18px; padding-left: 10px; }
+  .nav-group-items .nav-item { min-height: 38px; padding: 8px 10px; font-size: 13.5px; }
+  .nav-group-items .nav-item.is-root { min-height: 40px; padding: 9px 12px; }
+  .nav-group-items .nav-item.nav-new-task { min-height: 38px; padding: 8px 10px; }
+}
+
+@media (min-width: 961px) {
+  .app.is-sidebar-rail .sidebar { width: 80px; padding: 18px 9px 12px; overflow: visible; }
+  .app.is-sidebar-rail .main { margin-left: 80px; }
+  .app.is-sidebar-rail .sidebar-brand-row { justify-content: center; }
+  .app.is-sidebar-rail .brand { justify-content: center; padding: 2px 0 12px; }
+  .app.is-sidebar-rail .brand-wordmark { display: none; }
+  .app.is-sidebar-rail .ws-switch {
+    width: 40px; height: 40px; margin: 0 auto 12px; padding: 0;
+    justify-content: center; border-radius: 12px;
+    background: transparent; border-color: transparent; box-shadow: none;
+  }
+  .app.is-sidebar-rail .ws-switch:hover,
+  .app.is-sidebar-rail .ws-switch.is-open { background: var(--accent-soft); border-color: transparent; }
+  .app.is-sidebar-rail .ws-name,
+  .app.is-sidebar-rail .ws-switch > svg { display: none; }
+
+  .app.is-sidebar-rail .sidebar-scroll { padding: 4px 0 10px; margin-right: 0; scrollbar-gutter: auto; }
+  .app.is-sidebar-rail .nav-group-toggle { display: none; }
+  .app.is-sidebar-rail .nav-group + .nav-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .app.is-sidebar-rail .nav-group.is-root-group { margin-bottom: 0; }
+  .app.is-sidebar-rail .nav-group-items { margin-left: 0; padding-left: 0; border-left: 0; gap: 4px; }
+  .app.is-sidebar-rail .nav-group-items .nav-item { justify-content: center; gap: 0; min-height: 36px; padding: 8px 0; }
+  .app.is-sidebar-rail .nav-group-items .nav-item.is-root { min-height: 36px; padding: 8px 0; }
+  .app.is-sidebar-rail .nav-group-items .nav-item.nav-new-task {
+    width: 38px; height: 34px; min-height: 34px; margin: 2px auto 4px; padding: 0; gap: 0;
+    justify-content: center; border-radius: 10px;
+  }
+  .app.is-sidebar-rail .nav-group-items .nav-item.nav-new-task .nav-label { display: none; }
+  .app.is-sidebar-rail .nav-group-items .nav-item.nav-new-task .nav-new-ico { width: auto; height: auto; background: transparent; box-shadow: none; }
+  .app.is-sidebar-rail .nav-group-items .nav-item .nav-label { display: none; }
+  .app.is-sidebar-rail .nav-badge {
+    position: absolute; top: 2px; right: 4px; margin: 0; min-width: 15px;
+    padding: 0 3px; line-height: 15px; font-size: 9px;
+  }
+
+  .app.is-sidebar-rail .sidebar-footer { padding-top: 10px; }
+  .app.is-sidebar-rail .sidebar-footer .side-util { width: 36px; height: 36px; margin: 0 auto 6px; padding: 0; justify-content: center; gap: 0; }
+  .app.is-sidebar-rail .sidebar-footer .side-util .nav-label { display: none; }
+  .app.is-sidebar-rail .side-health {
+    flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: center;
+    gap: 2px; width: 46px; height: 24px; margin: 0 auto 8px; padding: 0 6px;
+    border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--paper-2);
+  }
+  .app.is-sidebar-rail .side-health-item { width: 14px; height: 14px; min-height: 14px; padding: 0; border: 0; background: transparent; justify-content: center; }
+  .app.is-sidebar-rail .side-health-item:hover { background: transparent; border: 0; }
+  .app.is-sidebar-rail .health-dot { width: 6px; height: 6px; }
+  .app.is-sidebar-rail .health-label { display: none; }
+  .app.is-sidebar-rail .side-user { justify-content: center; padding: 8px 0 0; }
+  .app.is-sidebar-rail .side-user > div { display: none; }
+  .app.is-sidebar-rail .user-avatar { width: 32px; height: 32px; }
+}

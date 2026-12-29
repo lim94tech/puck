@@ -19,5 +19,15 @@ export default defineConfig({
       '/healthz': { target: apiTarget, changeOrigin: false },
     },
   },
-  build: { outDir: 'dist', emptyOutDir: true, target: 'es2020' },
+  build: {
+    outDir: 'dist', emptyOutDir: true, target: 'es2020',
+    rollupOptions: {
+      output: {
+        // Lazy viewer chunks keep stable URLs so an already-open tab can fetch
+        // them after a deploy. The Rust static handler serves non-hashed
+        // assets with `no-cache`; the entry/CSS/fonts stay hashed + immutable.
+        chunkFileNames: 'assets/[name].js',
+      },
+    },
+  },
 });

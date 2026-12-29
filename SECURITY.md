@@ -27,6 +27,9 @@ Puck is a self-hosted agent orchestration tool that can start coding-agent CLIs 
 - **E2E / deploy gates.** The deploy mode waits for a human to deploy. Do not point test tasks at production accounts or production data. `allowedHosts` is a safety aid, not a security boundary.
 - **Shared workspaces.** Anyone who can reach the API can create tasks and read workspaces/artifacts. Do not expose the API to untrusted networks.
 - **Secrets in logs.** Agent traces can include prompts/tool inputs. Review the data directory retention and log access before sharing traces or support bundles.
+- **Artifact previews are untrusted content.** Previews render agent-produced files. HTML previews run in a `sandbox` iframe without `allow-same-origin`; Office/PDF viewers fetch raw bytes through `?raw=1` with inline MIME types (the same endpoint serves HTML/CSV/TSV/JSON inline for browser viewers). Do not embed raw artifact URLs into trusted pages or expose untrusted artifacts to other users, and review files before sharing them.
+- **Artifact deletion scope.** Deleting or cleaning up artifacts removes the artifact record and the regular file inside the task workspace only; copies outside the workspace (downloads, shared links, external systems) are not revoked. Scheduled-task artifacts are auto-removed after the workspace retention period (`scheduleArtifactRetentionDays`, default 30 days; `0` disables auto-cleanup), while regular-task artifacts are deleted manually. Verify path handling if you change cleanup code.
+- **Scheduled task prompts and external fetches.** Built-in templates (for example the AI news digest) ask the executor to fetch public sources under a prompt-level time box; this is not a security boundary. Run untrusted workloads in isolated environments and review custom prompts before enabling them.
 
 ## Repository hygiene
 

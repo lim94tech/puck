@@ -3,12 +3,14 @@
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { Icon } from '../components/icons.jsx';
-import { EmptyState, ErrorBox, Markdown, PageHead, SelectMenu, StatusPill, fileIcon, kindLabel } from '../components/ui.jsx';
-import { fmtDateTime, fmtRelative, fmtSize, getJson, previewHref as artifactPreviewHref, taskHref as artifactTaskHref, useApi, withGroup } from '../lib/api.js';
-import { isImageArtifact, isMarkdownArtifact } from './preview.jsx';
+import { EmptyState, ErrorBox, PageHead, SelectMenu, StatusPill, fileIcon, kindLabel } from '../components/ui.jsx';
+import { deleteJson, fmtDateTime, fmtRelative, fmtSize, getJson, postJson, previewHref as artifactPreviewHref, taskHref as artifactTaskHref, useApi, withGroup } from '../lib/api.js';
+import { ArtifactViewer, isImageArtifact, needsRawPreview } from '../components/artifact-viewer.jsx';
 
 const CAT_LABEL = { deliverable: '交付物', verification: '验收记录' };
 const ROLE_LABEL = { reviewer: 'Reviewer 审核', tester: 'Tester 验收' };
+const WORKFLOW_LABEL = { standard: '标准交付', dev: '开发', review: '评审 / 巡检', doc: '文档 / 方案 / 操作', answer: '快速问答', diagnose: '定位 / 排查', ops_write: '运维操作', auto: '自动识别' };
+const CLEANUP_STATUS_ORDER = ['done', 'archived', 'failed', 'cancelled', 'awaiting_signoff', 'needs_input', 'building', 'queued', 'reviewing', 'testing'];
 const VIEW_KEY = 'puck.artifacts.view';
 const SORT_KEY = 'puck.artifacts.sort';
 
@@ -48,7 +50,7 @@ function defaultViewForViewport() {
   return 'grid';
 }
 
-const KNOWN_KINDS = ['markdown', 'text', 'code', 'image', 'slides', 'sheet', 'document', 'file'];
+const KNOWN_KINDS = ['markdown', 'text', 'code', 'image', 'slides', 'sheet', 'document', 'json', 'yaml', 'toml', 'drawio', 'pdf', 'docx', 'xlsx', 'csv', 'tsv', 'pptx', 'html', 'file'];
 const toneClass = (a) => `artlib-k-${KNOWN_KINDS.includes(a.kind) ? a.kind : 'file'}`;
 const roleLabel = (a) => ROLE_LABEL[a.role] || '验收记录';
 const initialOf = (name) => (String(name || '').trim().slice(0, 1) || '—').toUpperCase();
@@ -57,6 +59,31 @@ const extOf = (a) => {
   return m ? m[1].toLowerCase() : (KNOWN_KINDS.includes(a.kind) ? a.kind : 'file');
 };
 const catLabel = (c) => CAT_LABEL[c] || c || '产物';
+const isSchedule = (a) => !!(a && (a.source === 'schedule' || a.is_schedule || a.schedule_id));
+const taskLink = (a) => (isSchedule(a) ? '#/schedules' : artifactTaskHref(a.task_code, a.task_group_id));
+const taskSourceLabel = (a) => (isSchedule(a) ? '定时任务' : '普通任务');
+const SOURCE_LABEL = { task: '普通任务', schedule: '定时任务' };
+const DAY_MS = 24 * 60 * 60 * 1000;
+function dayStartMs(value) {
+  if (!value) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+  if (!m) return null;
+  const t = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0).getTime();
+  return Number.isFinite(t) ? t : null;
+}
+function dayEndExclusiveMs(value) {
+  const t = dayStartMs(value);
+  return t == null ? null : t + DAY_MS;
+}
+function ymdOf(d) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function daysAgoDate(days) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return ymdOf(d);
+}
 
 
 // ---------------------------------------------------------------------------
@@ -75,14 +102,14 @@ function ArtifactPreviewPanel(props) {
   let shareBtn = null;
 
   const isImage = () => isImageArtifact(a());
-  const isMarkdown = () => isMarkdownArtifact(a());
+  const rawSrc = () => `${a().content_url}&raw=1`;
   const previewHref = () => artifactPreviewHref(a().task_code, a().id, a().task_group_id);
   const shareUrl = () => {
     const u = a().preview_url;
     if (u && /^https?:\/\//.test(u)) return u;
     try { return new URL(previewHref(), window.location.href).href; } catch { return previewHref(); }
   };
-  const taskHref = () => artifactTaskHref(a().task_code, a().task_group_id);
+  const taskHref = () => taskLink(a());
 
   createEffect(() => {
     const art = a();
@@ -145,7 +172,9 @@ function ArtifactPreviewPanel(props) {
               <span class={`artlib-pv-ico ${toneClass(a())}`}>{fileIcon(a().kind || 'file')}</span>
               <div class="artlib-pv-headtext">
                 <div class="artlib-pv-kicker">
-                  <span class="artlib-pv-code">{a().task_code}</span>
+                  <Show when={!isSchedule(a())} fallback={<span class="artlib-pv-tag is-schedule">定时任务</span>}>
+                    <span class="artlib-pv-code">{a().task_code}</span>
+                  </Show>
                   <span class={`artlib-pv-tag ${a().category === 'verification' ? 'is-ver' : ''}`}>{catLabel(a().category)}</span>
                   <span>{a().category === 'verification' ? roleLabel(a()) : kindLabel(a().kind || 'file')}</span>
                   <span>{fmtSize(a().size)}</span>
@@ -153,7 +182,9 @@ function ArtifactPreviewPanel(props) {
                 </div>
                 <h2 class="artlib-pv-title" id="artlib-pv-title">{a().name}</h2>
                 <div class="artlib-pv-desc" id="artlib-pv-desc">
-                  <a class="artlib-pv-tasklink" href={taskHref()} title="打开任务">{a().task_title} <Icon name="ChevronRight" size={12} /></a>
+                  <a class="artlib-pv-tasklink" href={taskHref()} title={isSchedule(a()) ? '查看定时任务执行记录' : '打开任务'}>
+                    {isSchedule(a()) ? `定时任务 · ${a().schedule_name || '执行记录'}` : a().task_title} <Icon name="ChevronRight" size={12} />
+                  </a>
                   <span class="artlib-pv-pathtext">{a().requester_name || '—'} · {a().path}</span>
                 </div>
               </div>
@@ -178,7 +209,7 @@ function ArtifactPreviewPanel(props) {
                 <Show when={detail()}>
                   {(d) => (
                     <>
-                      <Show when={d().content !== null && d().content !== undefined} fallback={
+                      <Show when={(d().content !== null && d().content !== undefined) || needsRawPreview(a())} fallback={
                         <div class="artlib-pv-binary">
                           <div class="artlib-pv-binary-ico">{fileIcon(a().kind || 'file')}</div>
                           <h3>此文件为二进制格式，无法在浏览器内直接预览</h3>
@@ -186,9 +217,7 @@ function ArtifactPreviewPanel(props) {
                           <a class="btn btn-primary btn-sm" href={a().download_url} download><Icon name="Download" size={14} /> 下载原件</a>
                         </div>
                       }>
-                        <Show when={isMarkdown()} fallback={<pre class="artlib-pv-pre">{d().content}</pre>}>
-                          <Markdown class="artlib-pv-md reader-md">{d().content}</Markdown>
-                        </Show>
+                        <ArtifactViewer artifact={a()} content={d().content} imageSrc={a().content_url} rawSrc={rawSrc()} />
                       </Show>
                       <Show when={d().truncated}>
                         <div class="artlib-pv-truncated"><Icon name="TriangleAlert" size={13} /> 内容过长，仅展示前 400,000 字符；完整内容请下载原件。</div>
@@ -213,6 +242,7 @@ function ArtifactPreviewPanel(props) {
               </button>
             </div>
             <div class="artlib-pv-actions">
+              <button type="button" class="btn btn-ghost btn-sm artlib-danger" onClick={() => props.onRequestDelete?.(a())}><Icon name="Trash2" size={14} /> 删除</button>
               <button type="button" class="btn btn-ghost btn-sm artlib-share-open-btn" aria-haspopup="dialog" title="复制只读阅读页链接"
                 ref={(el) => { shareBtn = el; }} onClick={() => setShareOpen(true)}><Icon name="Copy" size={14} /> 分享链接</button>
               <a class="btn btn-primary btn-sm" href={a().download_url} download><Icon name="Download" size={14} /> 下载原件</a>
@@ -293,7 +323,7 @@ function ArtifactShareDialog(props) {
               <span class={`artlib-share-ico ${toneClass(a())}`}>{fileIcon(a().kind || 'file')}</span>
               <div class="artlib-share-filetext">
                 <b>{a().name}</b>
-                <span>{a().task_code} · {a().task_title}</span>
+                <span>{isSchedule(a()) ? `定时任务 · ${a().schedule_name || a().task_title}` : `${a().task_code} · ${a().task_title}`}</span>
               </div>
               <span class="artlib-share-ro">只读</span>
             </div>
@@ -329,7 +359,7 @@ function ArtifactShareDialog(props) {
 function ArtifactCard(props) {
   const a = () => props.a;
   const previewHref = () => artifactPreviewHref(a().task_code, a().id, a().task_group_id);
-  const taskHref = () => artifactTaskHref(a().task_code, a().task_group_id);
+  const taskHref = () => taskLink(a());
   return (
     <article class={`artlib-card ${toneClass(a())} ${a().category === 'verification' ? 'is-ver' : ''}`}>
       <div class="artlib-cover">
@@ -347,8 +377,10 @@ function ArtifactCard(props) {
         </h3>
         <div class="artlib-path" title={a().path}>{a().path}</div>
         <div class="artlib-taskline">
-          <a class="artlib-code" href={taskHref()} title={`打开任务 ${a().task_code}`}>{a().task_code}</a>
-          <span class="artlib-tasktitle" title={a().task_title}>{a().task_title}</span>
+          <Show when={!isSchedule(a())} fallback={<span class="artlib-code is-schedule" title={`定时任务 · ${a().schedule_name || ''}`}>定时任务</span>}>
+            <a class="artlib-code" href={taskHref()} title={`打开任务 ${a().task_code}`}>{a().task_code}</a>
+          </Show>
+          <a class="artlib-tasktitle" href={taskHref()} title={isSchedule(a()) ? `定时任务 · ${a().schedule_name || ''} · ${a().task_title}` : a().task_title}>{a().task_title}</a>
         </div>
         <div class="artlib-meta">
           <span class="artlib-who"><span class="artlib-avatar">{initialOf(a().requester_name)}</span>{a().requester_name || '—'}</span>
@@ -359,6 +391,7 @@ function ArtifactCard(props) {
       <div class="artlib-foot">
         <a class="artlib-download" href={a().download_url} download title={`下载 ${a().name}`}
           onClick={(e) => e.stopPropagation()}><Icon name="ArrowDownToLine" size={13} /> 下载原件</a>
+        <button type="button" class="artlib-del-btn" title={`删除 ${a().name}`} onClick={(e) => { e.stopPropagation(); props.onDelete?.(a()); }}><Icon name="Trash2" size={13} /> 删除</button>
       </div>
     </article>
   );
@@ -370,7 +403,7 @@ function ArtifactCard(props) {
 function ArtifactRow(props) {
   const a = () => props.a;
   const previewHref = () => artifactPreviewHref(a().task_code, a().id, a().task_group_id);
-  const taskHref = () => artifactTaskHref(a().task_code, a().task_group_id);
+  const taskHref = () => taskLink(a());
   return (
     <div class={`artlib-row ${toneClass(a())} ${a().category === 'verification' ? 'is-ver' : ''}`} role="listitem">
       <span class="artlib-row-ico">{fileIcon(a().kind || 'file')}</span>
@@ -384,13 +417,226 @@ function ArtifactRow(props) {
         </span>
       </div>
       <div class="artlib-row-task">
-        <a class="artlib-code" href={taskHref()} title={`打开任务 ${a().task_code}`}>{a().task_code}</a>
-        <span class="artlib-tasktitle" title={a().task_title}>{a().task_title}</span>
+        <Show when={!isSchedule(a())} fallback={<span class="artlib-code is-schedule" title={`定时任务 · ${a().schedule_name || ''}`}>定时任务</span>}>
+          <a class="artlib-code" href={taskHref()} title={`打开任务 ${a().task_code}`}>{a().task_code}</a>
+        </Show>
+        <a class="artlib-tasktitle" href={taskHref()} title={isSchedule(a()) ? `定时任务 · ${a().schedule_name || ''} · ${a().task_title}` : a().task_title}>{a().task_title}</a>
       </div>
       <span class="artlib-size">{fmtSize(a().size)}</span>
       <span class="artlib-time">{fmtRelative(a().created_at)}</span>
+      <button type="button" class="artlib-del-ico" aria-label={`删除 ${a().name}`} title="删除产物" onClick={() => props.onDelete?.(a())}><Icon name="Trash2" size={15} /></button>
       <a class="artlib-dl-ico" href={a().download_url} download aria-label={`下载 ${a().name}`} title="下载原件"><Icon name="ArrowDownToLine" size={15} /></a>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 删除确认（单份） / 条件清理（批量）
+// ---------------------------------------------------------------------------
+function ArtifactDeleteDialog(props) {
+  const a = () => props.artifact;
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal('');
+  let closeBtn;
+
+  onMount(() => {
+    queueMicrotask(() => closeBtn?.focus?.());
+    const onKey = (e) => { if (e.key === 'Escape' && !busy()) props.onClose?.(); };
+    window.addEventListener('keydown', onKey);
+    onCleanup(() => window.removeEventListener('keydown', onKey));
+  });
+
+  async function confirmDelete() {
+    if (busy()) return;
+    setBusy(true); setError('');
+    try {
+      await deleteJson(withGroup(`/api/artifacts/${encodeURIComponent(a().id)}`, props.group));
+      props.onDeleted?.(a());
+    } catch (e) {
+      setError(e?.message || '删除产物失败');
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Portal>
+      <div class="artlib-dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy()) props.onClose?.(); }}>
+        <div class="artlib-dialog artlib-del-dialog" role="dialog" aria-modal="true" aria-labelledby="artlib-del-title">
+          <div class="artlib-dialog-head">
+            <div>
+              <h2 id="artlib-del-title">删除产物</h2>
+              <p>删除后不可恢复，请确认。</p>
+            </div>
+            <button type="button" class="artlib-dialog-x" aria-label="关闭" title="关闭（Esc）" ref={(el) => { closeBtn = el; }} onClick={() => props.onClose?.()}><Icon name="X" size={17} /></button>
+          </div>
+          <div class="artlib-dialog-body">
+            <div class="artlib-del-file">
+              <span class={`artlib-share-ico ${toneClass(a())}`}>{fileIcon(a().kind || 'file')}</span>
+              <div>
+                <b>{a().name}</b>
+                <span>{isSchedule(a()) ? `定时任务 · ${a().schedule_name || a().task_title}` : `${a().task_code} · ${a().task_title}`}</span>
+              </div>
+            </div>
+            <div class="artlib-del-note"><Icon name="TriangleAlert" size={14} /><span>将同时删除产物库记录与任务工作区中的文件；不影响任务工作区之外的文件。</span></div>
+            <Show when={error()}><div class="artlib-dialog-error" role="alert">{error()}</div></Show>
+          </div>
+          <div class="artlib-dialog-foot">
+            <button type="button" class="btn btn-ghost btn-sm" disabled={busy()} onClick={() => props.onClose?.()}>取消</button>
+            <button type="button" class="btn btn-danger btn-sm" disabled={busy()} onClick={confirmDelete}>
+              <Show when={busy()} fallback={<><Icon name="Trash2" size={13} /> 确认删除</>}><Icon name="LoaderCircle" size={13} class="spin" /> 删除中…</Show>
+            </button>
+          </div>
+        </div>
+      </div>
+    </Portal>
+  );
+}
+
+function ArtifactCleanupDialog(props) {
+  const init = props.initial || {};
+  const scopeLabel = () => (props.source === 'schedule' ? '定时任务产物' : '普通任务产物');
+  const [category, setCategory] = createSignal(init.category || 'all');
+  const [workflow, setWorkflow] = createSignal(init.workflow || 'all');
+  const [taskStatus, setTaskStatus] = createSignal(init.taskStatus || 'all');
+  const [kind, setKind] = createSignal(init.kind || 'all');
+  const [fromDate, setFromDate] = createSignal(init.fromDate || '');
+  const [toDate, setToDate] = createSignal(init.toDate || '');
+  const [q, setQ] = createSignal(init.q || '');
+  const [matched, setMatched] = createSignal(null);
+  const [totalBytes, setTotalBytes] = createSignal(0);
+  const [sample, setSample] = createSignal([]);
+  const [matchErr, setMatchErr] = createSignal('');
+  const [confirmed, setConfirmed] = createSignal(false);
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal('');
+  let closeBtn;
+  let seq = 0;
+
+  const filters = () => ({
+    source: props.source || init.source || 'all', category: category(), workflow: workflow(), taskStatus: taskStatus(), kind: kind(),
+    q: q().trim(), createdAfter: dayStartMs(fromDate()), createdBefore: dayEndExclusiveMs(toDate()),
+  });
+
+  const workflowOptions = () => [{ value: 'all', label: '全部任务类型' }, ...(props.workflows || []).map((w) => ({ value: w.value, label: `${w.label} · ${w.count}` }))];
+  const statusOptions = () => [{ value: 'all', label: '全部任务状态' }, ...(props.statuses || []).map((s) => ({ value: s.value, label: `${s.label} · ${s.count}` }))];
+  const kindOptions = () => [{ value: 'all', label: '全部文件类型' }, ...(props.kinds || []).map((k) => ({ value: k.value, label: `${k.value === 'other' ? '其他' : kindLabel(k.value)} · ${k.count}` }))];
+  const categoryOptions = [{ value: 'all', label: '全部产物分类' }, { value: 'deliverable', label: '交付物' }, { value: 'verification', label: '验收记录' }];
+
+  createEffect(() => {
+    const p = filters();
+    const my = ++seq;
+    setMatchErr(''); setMatched(null); setError(''); setConfirmed(false);
+    postJson('/api/artifacts/cleanup', { ...p, dryRun: true }).then((d) => {
+      if (my !== seq) return;
+      setMatched(Number(d.matched) || 0);
+      setTotalBytes(Number(d.totalBytes) || 0);
+      const ids = new Set(d.ids || []);
+      setSample((props.items || []).filter((it) => ids.has(it.id)).slice(0, 6));
+    }).catch((e) => {
+      if (my !== seq) return;
+      setMatched(0); setMatchErr(e?.message || '统计匹配产物失败');
+    });
+  });
+
+  onMount(() => {
+    queueMicrotask(() => closeBtn?.focus?.());
+    const onKey = (e) => { if (e.key === 'Escape' && !busy()) props.onClose?.(); };
+    window.addEventListener('keydown', onKey);
+    onCleanup(() => window.removeEventListener('keydown', onKey));
+  });
+
+  async function runCleanup() {
+    if (busy() || !matched() || !confirmed()) return;
+    setBusy(true); setError('');
+    try {
+      const d = await postJson('/api/artifacts/cleanup', { ...filters(), dryRun: false });
+      props.onDone?.(d);
+      if ((d.failed || []).length) {
+        const lines = d.failed.slice(0, 3).map((f) => `${f.name || f.id}：${f.error || '删除失败'}`).join('；');
+        setError(`已删除 ${d.deleted} 份，${d.failed.length} 份失败（${lines}）。请重试或检查文件权限。`);
+        setConfirmed(false);
+      } else {
+        props.onClose?.();
+      }
+    } catch (e) {
+      setError(e?.message || '清理产物失败');
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Portal>
+      <div class="artlib-dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy()) props.onClose?.(); }}>
+        <div class="artlib-dialog artlib-cleanup-dialog" role="dialog" aria-modal="true" aria-labelledby="artlib-cleanup-title">
+          <div class="artlib-dialog-head">
+            <div>
+              <h2 id="artlib-cleanup-title">清理{scopeLabel()}</h2>
+              <p>仅清理「{scopeLabel()}」，不会跨类删除；按任务类型、任务状态、时间等条件批量删除，删除后不可恢复。</p>
+            </div>
+            <button type="button" class="artlib-dialog-x" aria-label="关闭" title="关闭（Esc）" ref={(el) => { closeBtn = el; }} onClick={() => props.onClose?.()}><Icon name="X" size={17} /></button>
+          </div>
+          <div class="artlib-dialog-body">
+            <div class="artlib-cleanup-quick">
+              <button type="button" class="artlib-quick" onClick={() => { setFromDate(''); setToDate(daysAgoDate(7)); }}><Icon name="History" size={12} /> 早于 7 天</button>
+              <button type="button" class="artlib-quick" onClick={() => { setFromDate(''); setToDate(daysAgoDate(30)); }}><Icon name="History" size={12} /> 早于 30 天</button>
+              <button type="button" class="artlib-quick" onClick={() => { setFromDate(''); setToDate(daysAgoDate(90)); }}><Icon name="History" size={12} /> 早于 90 天</button>
+            </div>
+            <div class="artlib-cleanup-scope"><Icon name={props.source === 'schedule' ? 'CalendarClock' : 'ListTodo'} size={13} /> 清理范围：<b>{scopeLabel()}</b>（两类产物完全分开）</div>
+            <Show when={props.retentionDays != null}>
+              <div class="artlib-cleanup-retention">
+                <Icon name="History" size={12} />
+                <span>定时任务产物当前自动保留 <b>{props.retentionDays}</b> 天{Number(props.retentionDays) === 0 ? '（不自动清理）' : '，到期自动删除'}；可在「空间设置 → 工作空间」修改。普通任务产物仅手动清理。</span>
+              </div>
+            </Show>
+            <div class="artlib-cleanup-grid">
+              <label class="artlib-cf"><span>任务类型</span><SelectMenu value={workflow()} onChange={setWorkflow} options={workflowOptions()} ariaLabel="按任务类型筛选" /></label>
+              <label class="artlib-cf"><span>任务状态</span><SelectMenu value={taskStatus()} onChange={setTaskStatus} options={statusOptions()} ariaLabel="按任务状态筛选" /></label>
+              <label class="artlib-cf"><span>产物分类</span><SelectMenu value={category()} onChange={setCategory} options={categoryOptions} ariaLabel="按产物分类筛选" /></label>
+              <label class="artlib-cf"><span>文件类型</span><SelectMenu value={kind()} onChange={setKind} options={kindOptions()} ariaLabel="按文件类型筛选" /></label>
+              <label class="artlib-cf"><span>关键词</span><input type="search" value={q()} placeholder="名称 / 任务 / 发起人…" onInput={(e) => setQ(e.currentTarget.value)} /></label>
+              <label class="artlib-cf"><span>产物时间 从</span><input type="date" value={fromDate()} onInput={(e) => setFromDate(e.currentTarget.value)} /></label>
+              <label class="artlib-cf"><span>产物时间 到</span><input type="date" value={toDate()} onInput={(e) => setToDate(e.currentTarget.value)} /></label>
+            </div>
+            <div class="artlib-cleanup-match">
+              <Show when={matched() == null && !matchErr()} fallback={
+                <Show when={matchErr()} fallback={
+                  <><Icon name="TriangleAlert" size={14} /><b>将删除 {matched()} 份产物</b><span>预计释放 {fmtSize(totalBytes())}</span></>
+                }>
+                  <span class="artlib-dialog-error" role="alert">{matchErr()}</span>
+                </Show>
+              }>
+                <Icon name="LoaderCircle" size={14} class="spin" /><span>正在统计匹配的产物…</span>
+              </Show>
+            </div>
+            <Show when={sample().length}>
+              <div class="artlib-cleanup-sample">
+                <span>匹配示例（前 {sample().length} 份）</span>
+                <For each={sample()}>
+                  {(it) => (
+                    <div class="artlib-cleanup-sample-row">
+                      <span class={`artlib-source-dot ${isSchedule(it) ? 'is-schedule' : ''}`} />
+                      <b>{it.name}</b>
+                      <span>{isSchedule(it) ? `定时任务 · ${it.schedule_name || it.task_title}` : `${it.task_code} · ${it.task_title}`}</span>
+                      <em>{fmtSize(it.size)}</em>
+                    </div>
+                  )}
+                </For>
+                <Show when={(matched() || 0) > sample().length}><span class="artlib-cleanup-more">… 以及其余 {(matched() || 0) - sample().length} 份</span></Show>
+              </div>
+            </Show>
+            <label class="artlib-cleanup-confirm">
+              <input type="checkbox" checked={confirmed()} disabled={!matched() || busy()} onChange={(e) => setConfirmed(e.currentTarget.checked)} />
+              <span>我确认删除匹配的 {matched() || 0} 份产物（不可恢复；不影响任务工作区之外的文件）</span>
+            </label>
+            <Show when={error()}><div class="artlib-dialog-error" role="alert">{error()}</div></Show>
+          </div>
+          <div class="artlib-dialog-foot">
+            <button type="button" class="btn btn-ghost btn-sm" disabled={busy()} onClick={() => props.onClose?.()}>取消</button>
+            <button type="button" class="btn btn-danger btn-sm" disabled={busy() || !matched() || !confirmed()} onClick={runCleanup}>
+              <Show when={busy()} fallback={<><Icon name="Trash2" size={13} /> 删除匹配的 {matched() || 0} 份</>}><Icon name="LoaderCircle" size={13} class="spin" /> 清理中…</Show>
+            </button>
+          </div>
+        </div>
+      </div>
+    </Portal>
   );
 }
 
@@ -402,33 +648,79 @@ export function ArtifactsView(props) {
   const [cat, setCat] = createSignal('all');
   const [kind, setKind] = createSignal('all');
   const [q, setQ] = createSignal('');
+  const [source, setSource] = createSignal(props.initialSource === 'schedule' ? 'schedule' : 'task');
+  const [workflow, setWorkflow] = createSignal('all');
+  const [taskStatus, setTaskStatus] = createSignal('all');
+  const [fromDate, setFromDate] = createSignal('');
+  const [toDate, setToDate] = createSignal('');
   const [view, setView] = createSignal(readPref(VIEW_KEY, defaultViewForViewport(), VIEW_IDS));
   const [sort, setSort] = createSignal(readPref(SORT_KEY, 'new', SORT_IDS));
   const [page, setPage] = createSignal(1);
   const [selectedId, setSelectedId] = createSignal(null);
+  const [cleanupOpen, setCleanupOpen] = createSignal(false);
+  const [deleteTarget, setDeleteTarget] = createSignal(null);
   let previewTrigger = null;
 
   const items = () => api.data()?.items || [];
-  const countOf = (c) => (c === 'all' ? items().length : (api.data()?.byCategory || {})[c] || 0);
-  const taskCount = () => new Set(items().map((it) => it.task_code)).size;
-  const totalSize = () => items().reduce((sum, it) => sum + (Number(it.size) || 0), 0);
+  const scopedItems = createMemo(() => items().filter((it) => (it.source || 'task') === source()));
+  const sourceCounts = () => api.data()?.bySource || {};
+  const activeGroup = () => {
+    const g = props.activeGroup;
+    return typeof g === 'function' ? g() : g;
+  };
+  const countOf = (c) => (c === 'all' ? scopedItems().length : scopedItems().filter((it) => it.category === c).length);
+  const taskCount = () => new Set(scopedItems().map((it) => (source() === 'schedule' ? (it.schedule_id || it.schedule_name || it.task_code) : it.task_code))).size;
+  const totalSize = () => scopedItems().reduce((sum, it) => sum + (Number(it.size) || 0), 0);
 
   const kindOptions = createMemo(() => {
     const counts = new Map();
-    for (const it of items()) {
+    for (const it of scopedItems()) {
       const k = it.kind || 'other';
       counts.set(k, (counts.get(k) || 0) + 1);
     }
     return [...counts].map(([value, count]) => ({ value, count }));
   });
 
+  const workflowOptions = createMemo(() => {
+    const counts = new Map();
+    for (const it of scopedItems()) {
+      const key = it.workflow || 'standard';
+      const prev = counts.get(key) || { count: 0, label: it.workflow_label || WORKFLOW_LABEL[key] || key };
+      prev.count += 1;
+      counts.set(key, prev);
+    }
+    return [...counts.entries()]
+      .map(([value, info]) => ({ value, count: info.count, label: info.label }))
+      .sort((a, b) => b.count - a.count);
+  });
+
+  const statusOptions = createMemo(() => {
+    const counts = new Map();
+    for (const it of scopedItems()) {
+      const key = it.task_status || 'unknown';
+      const prev = counts.get(key) || { count: 0, label: it.task_status_label || key };
+      prev.count += 1;
+      counts.set(key, prev);
+    }
+    const order = (v) => { const i = CLEANUP_STATUS_ORDER.indexOf(v); return i < 0 ? 99 : i; };
+    return [...counts.entries()]
+      .map(([value, info]) => ({ value, count: info.count, label: info.label }))
+      .sort((a, b) => order(a.value) - order(b.value));
+  });
+
   const filtered = createMemo(() => {
     const term = q().trim().toLowerCase();
-    const list = items().filter((it) => {
+    const fromMs = dayStartMs(fromDate());
+    const toMs = dayEndExclusiveMs(toDate());
+    const list = scopedItems().filter((it) => {
       if (cat() !== 'all' && it.category !== cat()) return false;
       if (kind() !== 'all' && (it.kind || 'other') !== kind()) return false;
+      if (workflow() !== 'all' && it.workflow !== workflow()) return false;
+      if (taskStatus() !== 'all' && it.task_status !== taskStatus()) return false;
+      if (fromMs != null && (Number(it.created_at) || 0) < fromMs) return false;
+      if (toMs != null && (Number(it.created_at) || 0) >= toMs) return false;
       if (!term) return true;
-      return `${it.name || ''} ${it.path || ''} ${it.task_code || ''} ${it.task_title || ''} ${it.requester_name || ''}`
+      return `${it.name || ''} ${it.path || ''} ${it.task_code || ''} ${it.task_title || ''} ${it.requester_name || ''} ${it.schedule_name || ''} ${it.workflow_label || ''}`
         .toLowerCase().includes(term);
     });
     const compare = {
@@ -443,8 +735,9 @@ export function ArtifactsView(props) {
   const grouped = createMemo(() => {
     const groups = new Map();
     for (const a of filtered()) {
-      const key = a.task_code || '—';
-      if (!groups.has(key)) groups.set(key, { code: key, title: a.task_title, status: a.task_status, latest: 0, items: [], task_group_id: a.task_group_id });
+      const sched = isSchedule(a);
+      const key = sched ? (a.schedule_id || a.schedule_name || a.task_code || '—') : (a.task_code || '—');
+      if (!groups.has(key)) groups.set(key, { code: sched ? (a.schedule_name || '定时任务') : key, title: a.task_title, status: a.task_status, latest: 0, items: [], task_group_id: a.task_group_id, isSchedule: sched, scheduleId: a.schedule_id });
       const g = groups.get(key);
       g.items.push(a);
       g.latest = Math.max(g.latest, a.created_at || 0);
@@ -496,10 +789,17 @@ export function ArtifactsView(props) {
     ? `${g.offset + 1}–${g.offset + g.items.length} / ${g.total} 份产物`
     : `${g.items.length} 份产物`);
   // 任一筛选 / 搜索 / 排序 / 视图切换后回到第一页；加载更多只改 page，不会触发这里。
-  createEffect(() => { cat(); kind(); q(); sort(); view(); setPage(1); });
+  createEffect(() => { cat(); kind(); q(); source(); workflow(); taskStatus(); fromDate(); toDate(); sort(); view(); setPage(1); });
 
-  const hasFilter = () => cat() !== 'all' || kind() !== 'all' || !!q().trim();
-  const clearFilters = () => { setCat('all'); setKind('all'); setQ(''); };
+  const hasFilter = () => cat() !== 'all' || kind() !== 'all' || workflow() !== 'all' || taskStatus() !== 'all' || !!fromDate() || !!toDate() || !!q().trim();
+  const clearFilters = () => { setCat('all'); setKind('all'); setWorkflow('all'); setTaskStatus('all'); setFromDate(''); setToDate(''); setQ(''); };
+  const switchSource = (id) => {
+    if (source() === id) return;
+    setSelectedId(null);
+    setCat('all'); setKind('all'); setWorkflow('all'); setTaskStatus('all'); setFromDate(''); setToDate(''); setQ('');
+    setSource(id);
+    try { window.history.replaceState(null, '', `#/artifacts?source=${id}`); } catch { /* ignore */ }
+  };
 
   const changeView = (id) => { setView(id); savePref(VIEW_KEY, id); };
   const changeSort = (id) => { setSort(id); savePref(SORT_KEY, id); };
@@ -535,27 +835,62 @@ export function ArtifactsView(props) {
     if (next) { ensureLoaded(next.id); setSelectedId(next.id); }
   };
 
+  const cleanupInitial = () => ({ source: source(), category: cat(), workflow: workflow(), taskStatus: taskStatus(), kind: kind(), fromDate: fromDate(), toDate: toDate(), q: q() });
+  const requestDelete = (a) => setDeleteTarget(a);
+  const handleDeleted = (a) => {
+    if (selectedId() === a.id) setSelectedId(null);
+    setDeleteTarget(null);
+    props.toast?.(`已删除产物「${a.name}」`);
+    api.refetch();
+  };
+  const handleCleanupDone = (d) => {
+    setSelectedId(null);
+    if (d?.deleted) props.toast?.(`已清理 ${d.deleted} 份产物`);
+    api.refetch();
+  };
+
   return (
     <div class="view artlib-view">
       <PageHead
         title="产物库"
-      />
+        desc="普通任务产物与定时任务产物完全分开管理；两类产物互不混排，各自有独立的筛选、预览与清理。"
+      >
+        <button type="button" class="btn btn-ghost btn-sm" data-testid="artlib-cleanup-open" onClick={() => setCleanupOpen(true)}>
+          <Icon name="Trash2" size={14} /> {source() === 'schedule' ? '清理定时产物' : '清理普通产物'}
+        </button>
+      </PageHead>
 
       <Show when={api.data()} fallback={
         <Show when={api.error()} fallback={<div class="card artlib-loading"><span class="loading-row"><Icon name="LoaderCircle" size={16} class="spin" /><span>加载产物…</span></span></div>}>
           <ErrorBox message={api.error()} onRetry={api.refetch} />
         </Show>
       }>
+        <div class="artlib-tabs" role="tablist" aria-label="产物来源（两类完全分开）">
+          <button type="button" role="tab" aria-selected={source() === 'task'} class={`artlib-tab is-task ${source() === 'task' ? 'is-on' : ''}`} onClick={() => switchSource('task')}>
+            <span class="artlib-tab-ico"><Icon name="ListTodo" size={17} /></span>
+            <span class="artlib-tab-body"><b>普通任务产物</b><em>用户任务 / 评审 / 项目交付产生的文件与验收记录</em></span>
+            <span class="artlib-tab-count">{Number(sourceCounts().task || 0)}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={source() === 'schedule'} class={`artlib-tab is-schedule ${source() === 'schedule' ? 'is-on' : ''}`} onClick={() => switchSource('schedule')}>
+            <span class="artlib-tab-ico"><Icon name="CalendarClock" size={17} /></span>
+            <span class="artlib-tab-body"><b>定时任务产物</b><em>定时执行产生的日报 / 周报等，按保留策略自动清理</em></span>
+            <span class="artlib-tab-count">{Number(sourceCounts().schedule || 0)}</span>
+          </button>
+        </div>
         <div class="artlib-stats" role="group" aria-label="按产物分类筛选">
           <button type="button" class={`artlib-stat artlib-stat-all ${cat() === 'all' ? 'is-on' : ''}`}
             aria-pressed={cat() === 'all'} onClick={() => setCat('all')}>
             <span class="artlib-stat-top">
               <span class="artlib-stat-ico"><Icon name="Layers" size={17} /></span>
-              <span class="artlib-stat-name">全部产物</span>
+              <span class="artlib-stat-name">{source() === 'schedule' ? '全部定时产物' : '全部普通产物'}</span>
               <Show when={cat() === 'all'}><span class="artlib-stat-check"><Icon name="Check" size={12} strokeWidth={3} /></span></Show>
             </span>
-            <span class="artlib-stat-num">{items().length}<em>份</em></span>
-            <span class="artlib-stat-hint">覆盖 {taskCount()} 个任务 · 合计 {fmtSize(totalSize())}</span>
+            <span class="artlib-stat-num">{scopedItems().length}<em>份</em></span>
+            <span class="artlib-stat-hint">
+              {source() === 'schedule'
+                ? `来自 ${taskCount()} 个定时任务 · 保留 ${Number(activeGroup()?.scheduleArtifactRetentionDays ?? 30)} 天 · 合计 ${fmtSize(totalSize())}`
+                : `覆盖 ${taskCount()} 个任务 · 合计 ${fmtSize(totalSize())}`}
+            </span>
           </button>
           <button type="button" class={`artlib-stat artlib-stat-deliverable ${cat() === 'deliverable' ? 'is-on' : ''}`}
             aria-pressed={cat() === 'deliverable'} onClick={() => setCat('deliverable')}>
@@ -581,7 +916,7 @@ export function ArtifactsView(props) {
           <div class="artlib-bar-row">
             <div class="artlib-search">
               <Icon name="Search" size={15} />
-              <input type="search" placeholder="搜产物名 / 任务编号 / 标题…" aria-label="搜索产物"
+              <input type="search" placeholder={source() === 'schedule' ? '搜产物名 / 定时任务名 / 标题…' : '搜产物名 / 任务编号 / 标题…'} aria-label="搜索产物"
                 value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
               <Show when={q()}>
                 <button type="button" class="artlib-search-x" aria-label="清空搜索" onClick={() => setQ('')}><Icon name="X" size={13} /></button>
@@ -590,6 +925,20 @@ export function ArtifactsView(props) {
             <div class="artlib-field">
               <span>类型</span>
               <SelectMenu value={kind()} onChange={setKind} options={[{ value: 'all', label: '全部类型' }, ...kindOptions().map((o) => ({ value: o.value, label: `${o.value === 'other' ? '其他' : kindLabel(o.value)} · ${o.count}` }))]} ariaLabel="按文件类型筛选" />
+            </div>
+            <div class="artlib-field">
+              <span>任务类型</span>
+              <SelectMenu value={workflow()} onChange={setWorkflow} options={[{ value: 'all', label: '全部任务类型' }, ...workflowOptions().map((o) => ({ value: o.value, label: `${o.label} · ${o.count}` }))]} ariaLabel="按任务类型筛选" />
+            </div>
+            <div class="artlib-field">
+              <span>任务状态</span>
+              <SelectMenu value={taskStatus()} onChange={setTaskStatus} options={[{ value: 'all', label: '全部任务状态' }, ...statusOptions().map((o) => ({ value: o.value, label: `${o.label} · ${o.count}` }))]} ariaLabel="按任务状态筛选" />
+            </div>
+            <div class="artlib-field artlib-field-dates">
+              <span>时间</span>
+              <input type="date" aria-label="产物开始日期" value={fromDate()} onInput={(e) => setFromDate(e.currentTarget.value)} />
+              <em>至</em>
+              <input type="date" aria-label="产物结束日期" value={toDate()} onInput={(e) => setToDate(e.currentTarget.value)} />
             </div>
             <div class="artlib-field">
               <span>排序</span>
@@ -608,8 +957,8 @@ export function ArtifactsView(props) {
           </div>
           <div class="artlib-bar-meta">
             <span>
-              <Show when={hasFilter()} fallback={<><b>{filtered().length}</b> 份产物</>}>
-                <b>{filtered().length}</b> / {items().length} 份产物（已筛选）
+              <Show when={hasFilter()} fallback={<><b>{filtered().length}</b> 份{source() === 'schedule' ? '定时' : '普通'}产物</>}>
+                <b>{filtered().length}</b> / {scopedItems().length} 份{source() === 'schedule' ? '定时' : '普通'}产物（已筛选）
               </Show>
             </span>
             <Show when={hasFilter()}>
@@ -621,25 +970,25 @@ export function ArtifactsView(props) {
         <Show when={filtered().length > 0} fallback={
           <div class="card artlib-empty">
             <EmptyState icon={<Icon name="FolderOpen" size={20} />}
-              title={hasFilter() ? '没有匹配的产物' : '还没有产物'}
+              title={hasFilter() ? '没有匹配的产物' : (source() === 'schedule' ? '还没有定时任务产物' : '还没有普通任务产物')}
               action={<Show when={hasFilter()}><button type="button" class="btn btn-ghost btn-sm" onClick={clearFilters}>清空筛选</button></Show>}>
-              {hasFilter() ? '换个关键词、类型或分类，或清空筛选再看。' : '任务产出交付文件或验收记录后，会自动汇总到这里；也可以去任务里新建一个任务。'}
+              {hasFilter() ? '换个关键词、类型或分类，或清空筛选再看。' : (source() === 'schedule' ? '定时任务执行并产出交付物后，会汇总到「定时任务产物」；不会和普通任务产物混在一起。' : '普通任务产出交付文件或验收记录后，会自动汇总到这里；定时任务产物在上方另一个 tab。')}
             </EmptyState>
           </div>
         }>
           <Switch>
             <Match when={view() === 'grid'}>
               <div class="artlib-grid">
-                <For each={visibleItems()}>{(a) => <ArtifactCard a={a} onPreview={openPreview} />}</For>
+                <For each={visibleItems()}>{(a) => <ArtifactCard a={a} onPreview={openPreview} onDelete={requestDelete} />}</For>
               </div>
             </Match>
             <Match when={view() === 'list'}>
               <div class="card artlib-list">
                 <div class="artlib-list-head">
-                  <span /><span>产物</span><span>所属任务</span><span>大小</span><span>更新时间</span><span />
+                  <span /><span>产物</span><span>所属任务</span><span>大小</span><span>更新时间</span><span /><span />
                 </div>
                 <div role="list">
-                  <For each={visibleItems()}>{(a) => <ArtifactRow a={a} onPreview={openPreview} />}</For>
+                  <For each={visibleItems()}>{(a) => <ArtifactRow a={a} onPreview={openPreview} onDelete={requestDelete} />}</For>
                 </div>
               </div>
             </Match>
@@ -655,10 +1004,10 @@ export function ArtifactsView(props) {
                             <h2 class="artlib-group-title" title={g.title}>{g.title}</h2>
                             <span class="artlib-group-count">{groupCountLabel(g)}</span>
                             <Show when={g.status}><StatusPill status={g.status} size="sm" /></Show>
-                            <a class="artlib-group-link" href={artifactTaskHref(g.code, g.task_group_id)}>查看任务 <Icon name="ChevronRight" size={13} /></a>
+                            <a class="artlib-group-link" href={g.isSchedule ? '#/schedules' : artifactTaskHref(g.code, g.task_group_id)}>{g.isSchedule ? '定时任务执行记录' : '查看任务'} <Icon name="ChevronRight" size={13} /></a>
                           </div>
                           <div class="artlib-list is-grouped" role="list">
-                            <For each={g.items}>{(a) => <ArtifactRow a={a} onPreview={openPreview} />}</For>
+                            <For each={g.items}>{(a) => <ArtifactRow a={a} onPreview={openPreview} onDelete={requestDelete} />}</For>
                           </div>
                         </section>
                       )}
@@ -688,8 +1037,34 @@ export function ArtifactsView(props) {
             trigger={previewTrigger}
             onStep={stepPreview}
             onClose={closePreview}
+            onRequestDelete={requestDelete}
           />
         )}
+      </Show>
+
+      <Show when={deleteTarget()}>
+        {(a) => (
+          <ArtifactDeleteDialog
+            artifact={a()}
+            group={activeGroup()?.id || activeGroup()?.slug}
+            onClose={() => setDeleteTarget(null)}
+            onDeleted={handleDeleted}
+          />
+        )}
+      </Show>
+
+      <Show when={cleanupOpen()}>
+        <ArtifactCleanupDialog
+          initial={cleanupInitial()}
+          source={source()}
+          items={scopedItems()}
+          workflows={workflowOptions()}
+          statuses={statusOptions()}
+          kinds={kindOptions()}
+          retentionDays={source() === 'schedule' ? activeGroup()?.scheduleArtifactRetentionDays : null}
+          onClose={() => setCleanupOpen(false)}
+          onDone={handleCleanupDone}
+        />
       </Show>
     </div>
   );

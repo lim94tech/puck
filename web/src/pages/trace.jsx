@@ -92,6 +92,11 @@ function parseToolInput(raw) {
   }
 }
 
+function metaNames(meta, key) {
+  const v = meta?.[key];
+  return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()) : [];
+}
+
 /** DSH tool results are wrapped as <path>..</path><type>..</type><content>..</content>. */
 function parseToolOutput(raw) {
   const s = raw == null ? '' : String(raw);
@@ -406,6 +411,10 @@ function RunBody(props) {
         <span><Icon name="Clock3" size={11} /> 开始 {fmtTime(run().started_at, true)}</span>
         <Show when={run().ended_at}><span>结束 {fmtTime(run().ended_at)}</span></Show>
         <Show when={run().meta?.model || run().model}><span>模型 <span class="mono">{run().meta?.model || run().model}</span></span></Show>
+        <Show when={run().meta?.reasoning}><span>思考强度 <span class="mono">{run().meta.reasoning}</span></span></Show>
+        <Show when={metaNames(run().meta, 'mcpServers').length}><span>MCP {metaNames(run().meta, 'mcpServers').join('、')}</span></Show>
+        <Show when={metaNames(run().meta, 'skills').length}><span>Skills {metaNames(run().meta, 'skills').join('、')}</span></Show>
+        <Show when={run().requester_name}><span>发起人 {run().requester_name}</span></Show>
         <Show when={run().external_session_id}><span class="mono">外部 session {String(run().external_session_id).slice(0, 18)}…</span></Show>
         <Show when={run().context_used}><span>上下文 {fmtTokens(run().context_used)} / {fmtTokens(run().context_window)}</span></Show>
         <Show when={run().stop_reason}><span>stopReason · {run().stop_reason}</span></Show>
@@ -512,7 +521,7 @@ function RunIoZoom(props) {
 const TRACE_POLL_MS = 1200;
 const FOLLOW_THRESHOLD_PX = 72;
 
-function TraceDrawer(props) {
+export function TraceDrawer(props) {
   const [trace, setTrace] = createSignal(null);
   const [traceErr, setTraceErr] = createSignal(null);
   const [loading, setLoading] = createSignal(true);
@@ -537,6 +546,8 @@ function TraceDrawer(props) {
   const live = () => (currentRun().status || startStatus) === 'running';
   const thoughtCount = () => events().filter((e) => e.kind === 'thought').length;
   const toolCount = () => events().filter((e) => e.kind === 'tool').length;
+  const mcpNames = () => metaNames(currentRun().meta, 'mcpServers');
+  const skillNames = () => metaNames(currentRun().meta, 'skills');
   const tok = () => runTokenUsage(currentRun());
   const durationMs = () => Math.max(0, (currentRun().ended_at || Date.now()) - (currentRun().started_at || 0));
   const runId = () => props.run()?.id || currentRun().id || '';
@@ -717,6 +728,10 @@ function TraceDrawer(props) {
               <span><Icon name="Clock3" size={11} /> 耗时 {fmtDuration(durationMs())}</span>
               <Show when={currentRun().meta?.model || currentRun().model}><span><Icon name="Cpu" size={11} /> <span class="mono">{currentRun().meta?.model || currentRun().model}</span></span></Show>
               <Show when={currentRun().meta?.executor || currentRun().executor}><span>{executorLabel(currentRun().meta?.executor || currentRun().executor)}</span></Show>
+              <Show when={currentRun().meta?.reasoning}><span title="思考强度"><Icon name="Gauge" size={11} /> 思考强度 <b>{currentRun().meta.reasoning}</b></span></Show>
+              <Show when={currentRun().requester_name}><span><Icon name="User" size={11} /> 发起人 {currentRun().requester_name}</span></Show>
+              <Show when={mcpNames().length}><span title={mcpNames().join('、')}><Icon name="Plug" size={11} /> MCP {mcpNames().join('、')}</span></Show>
+              <Show when={skillNames().length}><span title={skillNames().join('、')}><Icon name="BookOpen" size={11} /> Skills {skillNames().join('、')}</span></Show>
               <Show when={currentRun().context_used}><span>上下文 {fmtTokens(currentRun().context_used)} / {fmtTokens(currentRun().context_window)}</span></Show>
             </div>
           </header>
@@ -831,6 +846,15 @@ function RunCard(props) {
         <div class="run-head-right">
           <Show when={modelName()}>
             <span class="run-meta run-model" title={`模型 · ${modelName()}`}><Icon name="Sparkles" size={12} /><span class="run-model-name mono">{modelName()}</span></span>
+          </Show>
+          <Show when={meta().reasoning}>
+            <span class="run-meta" title={`思考强度 · ${meta().reasoning}`}><Icon name="Gauge" size={11} /> 思考 <b>{meta().reasoning}</b></span>
+          </Show>
+          <Show when={metaNames(meta(), 'mcpServers').length}>
+            <span class="run-meta" title={`MCP · ${metaNames(meta(), 'mcpServers').join('、')}`}><Icon name="Plug" size={11} /> MCP <b>{metaNames(meta(), 'mcpServers').length}</b></span>
+          </Show>
+          <Show when={metaNames(meta(), 'skills').length}>
+            <span class="run-meta" title={`Skills · ${metaNames(meta(), 'skills').join('、')}`}><Icon name="BookOpen" size={11} /> Skills <b>{metaNames(meta(), 'skills').length}</b></span>
           </Show>
           <span class="run-meta run-exec" title={`执行器 · ${executorLabel(meta().executor)}`}><Icon name="Cpu" size={12} /> {executorLabel(meta().executor)}</span>
           <span class="run-meta" title="运行时长"><Icon name="Clock3" size={12} /> {fmtDuration(dur())}</span>

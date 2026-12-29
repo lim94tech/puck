@@ -4,6 +4,7 @@ import { Icon } from '../components/icons.jsx';
 import {
   ContextBar, EmptyState, ErrorBox, Markdown, Modal, Panel, RoleBadge, Spinner, StageRail, StatusPill, TinyVerdict, fileIcon, kindLabel,
 } from '../components/ui.jsx';
+import { ArtifactViewer, needsRawPreview } from '../components/artifact-viewer.jsx';
 import { RunsTab } from './trace.jsx';
 import { VerifyTab } from './verify-tab.jsx';
 import { ActivityFeed, OUTCOME_META } from './tasks.jsx';
@@ -1438,7 +1439,11 @@ function ArtifactsTab(props) {
   const [err, setErr] = createSignal(null);
   let lastKey = null;
 
-  const selected = createMemo(() => all().find((a) => a.id === selectedId()) || null);
+  // Polling refreshes the task/artifact arrays every tick. Keep the selected
+  // artifact object stable while its identity and metadata are unchanged, so
+  // the preview components are not torn down and re-rendered on every poll.
+  const sameArtifact = (a, b) => a === b || Boolean(a && b && a.id === b.id && a.kind === b.kind && a.name === b.name && a.path === b.path && a.size === b.size);
+  const selected = createMemo(() => all().find((a) => a.id === selectedId()) || null, null, { equals: sameArtifact });
   const ext = () => {
     const s = selected();
     return s ? String(s.name || s.path || '').toLowerCase().split('.').pop() : '';
@@ -1525,7 +1530,7 @@ function ArtifactsTab(props) {
                 <Show when={!loading() && !err() && s()}>
                   <Show when={isImage()} fallback={
                     <Show when={art()} fallback={<div class="preview-loading"><Spinner label="读取文件…" /></div>}>
-                      <Show when={art().content !== null && art().content !== undefined} fallback={
+                      <Show when={(art().content !== null && art().content !== undefined) || needsRawPreview(s())} fallback={
                         <div class="binary-preview">
                           <div class="binary-ico">{fileIcon(s().kind)}</div>
                           <b>{s().name}</b>
@@ -1533,12 +1538,10 @@ function ArtifactsTab(props) {
                           <a class="btn btn-primary btn-sm" href={withGroup(`${artifactsBase()}/${encodeURIComponent(s().id)}?download=1`, gid())}><Icon name="Download" size={14} /> 下载查看</a>
                         </div>
                       }>
-                        <Show when={['md', 'markdown'].includes(s().kind)} fallback={<pre class="preview-pre">{art().content}</pre>}>
-                          <div class="preview-scroll">
-                            <Markdown>{art().content}</Markdown>
-                            <Show when={art().truncated}><div class="muted-note">内容过长，仅展示前 400k 字符，请下载查看完整文件。</div></Show>
-                          </div>
-                        </Show>
+                        <div class="preview-scroll">
+                          <ArtifactViewer artifact={s()} content={art().content} imageSrc={withGroup(`${artifactsBase()}/${encodeURIComponent(s().id)}`, gid())} rawSrc={withGroup(`${artifactsBase()}/${encodeURIComponent(s().id)}?raw=1`, gid())} />
+                          <Show when={art().truncated}><div class="muted-note">内容过长，仅展示前 400k 字符，请下载查看完整文件。</div></Show>
+                        </div>
                       </Show>
                     </Show>
                   }>
