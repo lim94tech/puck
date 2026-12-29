@@ -491,7 +491,7 @@ mod tests {
         std::fs::write(seed.join("README.md"), "hello\n").unwrap();
         run(&seed, &["add", "."]);
         run(&seed, &["commit", "-qm", "init"]);
-        run(root, &["init", "--bare", "-q", bare.to_str().unwrap()]);
+        run(root, &["init", "--bare", "-q", "-b", "main", bare.to_str().unwrap()]);
         run(&seed, &["remote", "add", "origin", bare.to_str().unwrap()]);
         run(&seed, &["push", "-q", "-u", "origin", "main"]);
         std::mem::forget(seed);
