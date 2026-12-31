@@ -897,6 +897,9 @@ pub fn build_role_context(conn: &rusqlite::Connection, task: &Value, role: &str)
     }
     let proj = crate::projects::project_context_block(task);
     if !proj.trim().is_empty() { lines.push(String::new()); lines.push(proj); }
+    let owner_user_id = crate::config::Config::load().owner_username;
+    let login_ctx = crate::browser_credentials::browser_login_prompt_block(conn, &gid, &owner_user_id);
+    if !login_ctx.trim().is_empty() { lines.push(String::new()); lines.push(login_ctx); }
     lines.push("- 协作边界：子 Agent 只读写当前任务工作区；不要向外部系统发送消息；对外沟通只由平台完成。".into());
     lines.join("\n")
 }
@@ -917,6 +920,12 @@ pub fn seed_group_defaults(conn: &rusqlite::Connection, cfg: &Config, gid: &str)
     // whether a group has already been seeded), then always reconcile built-in capabilities.
     if q1(conn, "SELECT id FROM mcp_servers WHERE group_id=? AND COALESCE(source,'')<>'builtin' LIMIT 1", &[&gid]).is_none() { import_runtime_mcp(conn, cfg, gid); }
     ensure_builtin_mcps(conn, gid);
+    // Personal website credentials are saved per user, but each workspace's
+    // Playwright MCP needs its own --secrets file. Backfill legacy rows to the
+    // owner and rebuild on startup because ensure_builtin_mcps resets the base
+    // args; personal credential CRUD rebuilds every workspace's file.
+    let _ = conn.execute("UPDATE browser_credentials SET user_id=? WHERE COALESCE(user_id,'')=''", &[&cfg.owner_username]);
+    let _ = crate::browser_credentials::sync_playwright_secrets(conn, &cfg.data_dir, gid, &cfg.owner_username);
 }
 
 pub fn ensure_resources(conn: &rusqlite::Connection, cfg: &Config) {

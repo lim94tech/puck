@@ -793,6 +793,15 @@ CREATE TABLE IF NOT EXISTS mcp_servers (
   transport TEXT NOT NULL DEFAULT 'http', url TEXT, headers TEXT, command TEXT, args TEXT, env TEXT,
   enabled INTEGER NOT NULL DEFAULT 1, source TEXT DEFAULT 'manual', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS browser_credentials (
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL DEFAULT '', user_id TEXT NOT NULL DEFAULT '', name TEXT NOT NULL,
+  sites TEXT NOT NULL DEFAULT '[]', login_url TEXT NOT NULL DEFAULT '',
+  username TEXT NOT NULL, password_enc TEXT NOT NULL,
+  username_selector TEXT NOT NULL DEFAULT '#username',
+  password_selector TEXT NOT NULL DEFAULT '#password',
+  submit_selector TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS skills (
   id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT, content TEXT,
   source TEXT NOT NULL DEFAULT 'custom', runtime_path TEXT, enabled INTEGER NOT NULL DEFAULT 1,
@@ -931,6 +940,7 @@ CREATE INDEX IF NOT EXISTS idx_schedule_runs_task ON schedule_runs(task_id);
 CREATE INDEX IF NOT EXISTS idx_schedule_runs_status ON schedule_runs(status, started_at);
 "#).ok();
     add_col(conn, "skills", "files", "files TEXT NOT NULL DEFAULT '[]'");
+    add_col(conn, "browser_credentials", "user_id", "user_id TEXT NOT NULL DEFAULT ''");
     add_col(conn, "tasks", "group_id", "group_id TEXT");
     add_col(conn, "tasks", "repo_ids", "repo_ids TEXT");
     add_col(conn, "tasks", "repo_dir_map", "repo_dir_map TEXT");

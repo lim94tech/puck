@@ -8,6 +8,7 @@ mod pi;
 mod prompts;
 mod projects;
 mod resources;
+mod browser_credentials;
 mod routing;
 mod pipeline;
 mod verify;
@@ -1956,6 +1957,33 @@ async fn api_mcp_import(State(state): State<Arc<AppState>>, Query(qp): Query<Has
     let result = import_runtime_mcp(&conn, &state.cfg, &gid);
     Ok(Json(json!({"result": result, "servers": list_mcp_servers(&conn, &gid, true)})))
 }
+
+async fn api_browser_logins(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>) -> Json<Value> {
+    let conn = state.db.lock().unwrap();
+    let user_id = state.cfg.owner_username.as_str();
+    Json(json!({"browserLogins": crate::browser_credentials::list_browser_logins(&conn, user_id), "userId": user_id, "userName": state.cfg.owner_name}))
+}
+async fn api_browser_login_create(State(state): State<Arc<AppState>>, Query(qp): Query<HashMap<String, String>>, Json(body): Json<Value>) -> ApiResult {
+    let conn = state.db.lock().unwrap();
+    let user_id = state.cfg.owner_username.as_str();
+    let login = crate::browser_credentials::create_browser_login(&conn, &state.cfg.data_dir, user_id, &body)?;
+    let browser_logins = crate::browser_credentials::list_browser_logins(&conn, user_id);
+    Ok(Json(json!({"login": login, "browserLogins": browser_logins})))
+}
+async fn api_browser_login_update(State(state): State<Arc<AppState>>, Path(id): Path<String>, Query(qp): Query<HashMap<String, String>>, Json(body): Json<Value>) -> ApiResult {
+    let conn = state.db.lock().unwrap();
+    let user_id = state.cfg.owner_username.as_str();
+    let login = crate::browser_credentials::update_browser_login(&conn, &state.cfg.data_dir, user_id, &id, &body)?;
+    let browser_logins = crate::browser_credentials::list_browser_logins(&conn, user_id);
+    Ok(Json(json!({"login": login, "browserLogins": browser_logins})))
+}
+async fn api_browser_login_delete(State(state): State<Arc<AppState>>, Path(id): Path<String>, Query(qp): Query<HashMap<String, String>>) -> ApiResult {
+    let conn = state.db.lock().unwrap();
+    let user_id = state.cfg.owner_username.as_str();
+    crate::browser_credentials::delete_browser_login(&conn, &state.cfg.data_dir, user_id, &id)?;
+    let browser_logins = crate::browser_credentials::list_browser_logins(&conn, user_id);
+    Ok(Json(json!({"ok": true, "browserLogins": browser_logins})))
+}
 /// Probe a saved MCP server (by id) with the same handshake DSH ACP uses:
 /// `server/discover` → `initialize` → `tools/list`. Never mutates config.
 async fn api_mcp_test_saved(State(state): State<Arc<AppState>>, Path(id): Path<String>, Query(qp): Query<HashMap<String, String>>) -> ApiResult {
@@ -2348,6 +2376,8 @@ async fn main() {
         .route("/api/mcp/test", post(api_mcp_test))
         .route("/api/mcp/{id}/test", post(api_mcp_test_saved))
         .route("/api/mcp/{id}", put(api_mcp_update).delete(api_mcp_delete))
+        .route("/api/browser-logins", get(api_browser_logins).post(api_browser_login_create))
+        .route("/api/browser-logins/{id}", put(api_browser_login_update).delete(api_browser_login_delete))
         .route("/api/skills", get(api_skills).post(api_skill_create))
         .route("/api/skills/sync-runtime", post(api_skill_sync))
         .route("/api/skills/{id}", get(api_skill_get).put(api_skill_update).delete(api_skill_delete))

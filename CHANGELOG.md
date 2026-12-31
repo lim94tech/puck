@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — 个人网站登录凭据
+
+### 个人管理 / 网站登录
+
+- 侧栏底部用户卡片新增「个人管理」入口（`#/me`），用于存放仅属于当前登录用户的配置，不随工作空间切换或共享给团队；团队空间「工具与技能」保持 MCP 服务器 / Skills 两个 tab。
+- 新增「网站登录」凭据管理：登记站点名称、适用域名、登录入口 URL、用户名、密码、用户名/密码/提交按钮选择器、备注与启停。密码以 **AES-256-GCM** 加密落库（`v1:` + base64 nonce/ciphertext/tag），密钥存于 `data/browser-credentials.key`（0600），也可用 `PUCK_BROWSER_CRED_KEY` 注入 32 字节 base64 密钥；接口只返回 `hasPassword` 与占位名，不回显密码或密文。
+- 凭据按 `user_id` 隔离，SQLite 表 `browser_credentials`（旧行启动时回填 owner）；个人凭据变更后会同步刷新该用户所有工作空间的 Playwright MCP 配置。
+- 运行时为每个工作空间生成 `data/browser-secrets/<group>-<user>.env`（目录 0700、文件 0600），并把 `--secrets <path>` 追加到该工作空间 Playwright MCP 的 args；没有启用凭据时自动移除文件与参数。
+- 角色上下文新增登录说明：Agent 访问登记站点被重定向到登录页时，用占位名调用 `browser_fill_form` / `browser_type`，Playwright 在页面中替换为真实值，并在工具输出与 snapshot 中脱敏为 `<secret>KEY</secret>`。登录页阶段提示词禁止 `browser_evaluate`、`browser_run_code_unsafe`、`browser_console_messages`、`browser_take_screenshot`、网络请求查看与读取输入框 value，避免绕过脱敏；短信/扫码/MFA 等二次验证会停止并报告，不自动绕过。
+- dotenv 写入采用「单引号 → 反引号 → 双引号（仅无引号/反斜杠冲突）」策略，不依赖反斜杠转义（Playwright 的 dotenv 解析器不会反转义 `\"` / `\\`）；无法无损表达的值在保存时拒绝。
+
+### API / 文档
+
+- 新增 `GET/POST /api/browser-logins`、`PUT/DELETE /api/browser-logins/{id}`；`/api/capabilities` 不再混入个人凭据。
+- API / README 增补个人管理入口与网站登录凭据说明。
+
 ## Unreleased — 2026-12-29 下午同步
 
 ### 运行 trace：Skill / MCP 步骤区分

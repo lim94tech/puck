@@ -2,6 +2,7 @@ import { render } from 'solid-js/web';
 import './styles/index.css';
 import './styles/selects.css';
 import './styles/pages.css';
+import './styles/personal.css';
 import './styles/surfaces.css';
 import './styles/mobile-shell.css';
 import './styles/mobile-dashboard.css';

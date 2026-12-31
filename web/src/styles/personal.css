@@ -1,0 +1,74 @@
+/* ==========================================================================
+   个人管理页：当前登录用户（个人）配置，不随工作空间共享
+   ========================================================================== */
+
+.personal-view .personal-profile {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; margin-bottom: 18px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-lg);
+}
+.personal-view .personal-avatar {
+  width: 42px; height: 42px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--line-2); color: #0f172a; font-size: 16px; font-weight: 600;
+  flex: none;
+}
+.personal-view .personal-profile-body { min-width: 0; }
+.personal-view .personal-profile-body b { display: block; font-size: 14px; color: var(--ink); }
+.personal-view .personal-profile-body em { display: block; font-style: normal; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.personal-view .personal-profile-note {
+  margin-left: auto; max-width: 460px;
+  font-size: 11.5px; line-height: 1.6; color: var(--muted);
+  text-align: right;
+}
+.personal-view .personal-section { margin-top: 6px; }
+
+/* 侧栏用户区 → 个人管理入口（保持原有视觉，仅增加可点击状态） */
+.sidebar-footer a.side-user { text-decoration: none; color: inherit; border-radius: var(--r-md); transition: background .16s ease; }
+.sidebar-footer a.side-user:hover,
+.sidebar-footer a.side-user.is-on { background: rgba(255, 255, 255, .06); }
+.side-user-chevron { margin-left: auto; flex: none; color: var(--muted); }
+@media (min-width: 961px) {
+  .app.is-sidebar-rail .side-user-chevron { display: none; }
+}
+
+/* ---------- 网站登录凭据：安全提示、卡片事实、选择器帮助 ---------- */
+.cap-intro-ico.is-login { background: var(--violet-soft); color: var(--violet); }
+.cap-card-ico.is-login { background: var(--violet-soft); color: var(--violet); }
+
+/* 安全提示：醒目但克制，与页面其它提示条（amber-line）保持同一套语义色。 */
+.login-security-note {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin-bottom: 12px; padding: 10px 12px;
+  background: var(--amber-soft); border: 1px solid var(--amber-line); border-left: 3px solid var(--amber);
+  border-radius: var(--r-md); color: #8a5a12; font-size: 12px; line-height: 1.6;
+}
+.login-security-note > svg { flex: none; margin-top: 2px; color: var(--amber); }
+.login-security-body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.login-security-body b { flex: none; color: #7c2d12; font-size: 12.5px; font-weight: 700; }
+.login-security-body span { min-width: 0; overflow-wrap: anywhere; }
+
+.login-notes { overflow-wrap: anywhere; }
+.login-notes-label {
+  display: inline-block; margin-right: 5px; padding: 0 5px;
+  border: 1px solid var(--line-2); border-radius: var(--r-2xs);
+  background: var(--paper-2); color: var(--muted);
+  font-size: 10.5px; font-weight: 600; line-height: 1.6; vertical-align: 1px;
+}
+.login-secret-names { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; min-width: 0; max-width: 100%; }
+.login-secret-names > span { display: inline-flex; align-items: baseline; gap: 3px; min-width: 0; color: var(--ink-2); }
+.login-secret-names code {
+  font-family: var(--mono); font-size: 11px; color: #334155;
+  background: #f1f5f9; border: 1px solid var(--line); border-radius: var(--r-2xs); padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+.login-fact-empty { color: var(--muted-2); font-size: 11px; }
+.login-form-note { margin-top: 0; }
+.login-form-note .mono { font-size: 11px; }
+
+@media (max-width: 640px) {
+  .personal-view .personal-profile { flex-wrap: wrap; }
+  .personal-view .personal-profile-note { margin-left: 0; max-width: none; text-align: left; flex-basis: 100%; }
+  .login-security-note { padding: 9px 10px; }
+  .login-secret-names { gap: 2px 8px; }
+}

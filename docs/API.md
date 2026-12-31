@@ -86,6 +86,8 @@
 | POST | `/api/mcp/import-runtime` | 从运行时配置导入 MCP |
 | POST | `/api/mcp/test` | 测试未保存的 MCP 配置 |
 | POST | `/api/mcp/{id}/test` | 测试已保存 MCP |
+| GET / POST | `/api/browser-logins` | 当前登录用户的网站登录凭据列表（脱敏）/ 新建 |
+| PUT / DELETE | `/api/browser-logins/{id}` | 更新 / 删除网站登录凭据（密码留空=不修改） |
 | GET / POST | `/api/skills` | Skills 列表 / 新建 |
 | GET / PUT / DELETE | `/api/skills/{id}` | Skill 详情 / 更新 / 删除 |
 | POST | `/api/skills/sync-runtime` | 从 Runtime 目录导入/同步 Skills |

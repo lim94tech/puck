@@ -17,6 +17,7 @@
 - **真实 Stage Engine**：工作流会编译为可执行阶段计划，落盘 `task_stages / stage_attempts / decision_requests`；支持需求对齐与确认门、方案确认门、诊断结论门、部署门、E2E 豁免、运行中插话（interrupt_resume）。
 - **四类 Coding Agent 执行器**：DSH ACP、opencode ACP、pi RPC、Codex CLI；每个角色可独立配置执行器、模型与思考强度；统一支持平台 MCP 与 Skills。
 - **平台 MCP / Skills**：按工作空间维护 HTTP / stdio MCP 与多文件 Skills；支持 MCP 握手测试、密钥脱敏、运行时导入与物化；检测到 `playwright-mcp` / `drawio-mcp` 时自动 seed 为内置能力。
+- **个人网站登录凭据**：点击侧栏用户卡片进入「个人管理」（`#/me`）登记站点账号；凭据按用户隔离、不随工作空间共享，密码加密保存；运行时生成 0600 `--secrets` 文件注入 Playwright MCP，Agent 遇到登录页时用占位名自动填写，真实值不进入模型上下文或日志。
 - **项目与代码库**：登记 Git 仓库 / 本地路径，按仓库、关键词或主 Agent 语义自动归属项目；支持 `local` 与 `deploy` 两种 E2E 模式。
 - **真实 E2E 验证**：`puck.verify.json` + `./puck-verify up/status/logs/test/report/down`，支持 host 进程或 Docker Compose 隔离环境、随机端口、Playwright 浏览器测试、截图/日志/trace 证据与 `verification/report.json` 门禁。
 - **交付契约**：Builder 阶段可声明 `git_branch` 交付要求，引擎真实校验分支、提交、改动文件、代码/文档占比以及远端是否已 push。

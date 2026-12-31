@@ -18,6 +18,7 @@ import { PreviewPage } from './pages/preview.jsx';
 import { SessionsView } from './pages/sessions.jsx';
 import { SchedulesView, ScheduleEditorView } from './pages/schedules.jsx';
 import { AgentsView } from './pages/agents.jsx';
+import { PersonalView } from './pages/personal.jsx';
 
 // Information architecture (2026-12-29):
 //   总览（独立）
@@ -113,7 +114,7 @@ function saveSidebarRail(v) {
 }
 
 const PAGE_TITLE = {
-  dashboard: '总览', running: '执行中', tasks: '任务', archived: '已归档', todos: '待办', task: '任务详情', project: '项目详情', usage: '用量', feedback: '反馈', artifacts: '产物库', workflows: '工作流', agents: '智能体', tools: '工具与技能', projects: '项目', repos: '代码库',
+  dashboard: '总览', running: '执行中', tasks: '任务', archived: '已归档', todos: '待办', task: '任务详情', project: '项目详情', usage: '用量', feedback: '反馈', artifacts: '产物库', workflows: '工作流', agents: '智能体', tools: '工具与技能', projects: '项目', repos: '代码库', me: '个人管理',
   sessions: 'Session 运行时', schedules: '定时任务', 'schedule-editor': '定时任务', settings: '空间设置', preview: '交付物预览', notfound: '页面不存在',
 };
 
@@ -149,6 +150,7 @@ function parseRoute(route) {
   if (p === '/agents') return { name: 'agents', initialTab: q.get('tab') === 'workflows' ? 'workflows' : 'roles', query: q };
   if (p === '/tools') return { name: 'tools', initialTab: q.get('tab') || null, query: q };
   if (p === '/projects') return { name: 'projects', query: q };
+  if (p === '/me') return { name: 'me', query: q };
   m = p.match(/^\/projects\/([^/]+)$/);
   if (m) return { name: 'project', id: safeDecode(m[1]), query: q };
   if (p === '/repos') return { name: 'repos', query: q };
@@ -450,10 +452,13 @@ export default function App() {
                   <span class="health-dot" /><span class="health-label">Runtime {runtimeOnline() ? '在线' : '离线'}</span>
                 </button>
               </div>
-              <div class="side-user" title={`${ownerName()} · 管理员`}>
+              <a href="#/me" class={`side-user ${parsed().name === 'me' ? 'is-on' : ''}`} title={`${ownerName()} · 个人管理`}
+                aria-current={parsed().name === 'me' ? 'page' : undefined}
+                onClick={(e) => { e.preventDefault(); setNavOpen(false); navigate('/me'); }}>
                 <span class="user-avatar">{ownerInitial()}</span>
-                <div><b>{ownerName()}</b><em>管理员</em></div>
-              </div>
+                <div><b>{ownerName()}</b><em>管理员 · 个人管理</em></div>
+                <Icon name="ChevronRight" size={14} class="side-user-chevron" />
+              </a>
             </div>
           </aside>
 
@@ -569,6 +574,9 @@ export default function App() {
                 </Match>
                 <Match when={parsed().name === 'tools'}>
                   <ToolsView tick={renderTick} groupEpoch={groupEpoch()} navigate={navigate} toast={toast} initialTab={parsed().initialTab} activeGroup={activeGroup} />
+                </Match>
+                <Match when={parsed().name === 'me'}>
+                  <PersonalView ownerName={ownerName()} toast={toast} />
                 </Match>
                 <Match when={parsed().name === 'projects'}>
                   <ProjectsView tick={renderTick} groupEpoch={groupEpoch()} navigate={navigate} toast={toast} activeGroup={activeGroup} />
